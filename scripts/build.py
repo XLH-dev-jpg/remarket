@@ -19,12 +19,16 @@ def main() -> None:
         raise SystemExit("Build failed: expected application markup is missing")
 
     ASSETS.mkdir(parents=True, exist_ok=True)
-    for filename in ("style.css", "engine.js", "app.js"):
+    for filename in ("style.css", "engine.js", "app.js", "experiment.js"):
         shutil.copyfile(WEB / filename, ASSETS / filename)
 
     products = json.loads((ROOT / "data/demo-products.json").read_text(encoding="utf-8"))
     products_js = "window.REMARKET_PRODUCTS = " + json.dumps(products, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c") + ";\n"
     (ASSETS / "products.js").write_text(products_js, encoding="utf-8")
+
+    queries = json.loads((ROOT / "data/demo-queries.json").read_text(encoding="utf-8"))
+    queries_js = "window.REMARKET_QUERIES = " + json.dumps(queries, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c") + ";\n"
+    (ASSETS / "queries.js").write_text(queries_js, encoding="utf-8")
 
     destination = ROOT / "docs/index.html"
     destination.write_text(html, encoding="utf-8")

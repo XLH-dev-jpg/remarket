@@ -1,6 +1,6 @@
 import unittest
 
-from api.validation import ValidationError, normalize_requirement, validate_explanations, validate_scoring_items
+from api.validation import ValidationError, normalize_category, normalize_requirement, validate_explanations, validate_scoring_items
 
 
 class ValidationTests(unittest.TestCase):
@@ -17,6 +17,12 @@ class ValidationTests(unittest.TestCase):
     def test_invalid_budget_is_rejected(self):
         with self.assertRaises(ValidationError):
             normalize_requirement({"budget_max": -5})
+
+    def test_english_category_aliases_are_normalized(self):
+        self.assertEqual(normalize_category("smartphone"), "手机")
+        self.assertEqual(normalize_category("laptop"), "笔记本")
+        self.assertEqual(normalize_category("tablets"), "平板")
+        self.assertEqual(normalize_requirement({"category": "headphones"})["category"], "耳机")
 
     def test_scores_accept_only_known_ids_and_grounded_risks(self):
         candidates = [{"id": "p1", "name": "Phone", "description": "battery health 80%", "risk": "battery health 80%"}]

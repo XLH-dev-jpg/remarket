@@ -3,16 +3,33 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from pathlib import Path
 from typing import Any
 
 from api.glm_client import chat_json
 from api.prompts import explanation_messages, requirement_messages, scoring_messages
 from api.scoring import calculate_total, grade_for_score
-from api.validation import ValidationError, normalize_requirement, validate_explanations, validate_scoring_items
+from api.validation import ValidationError, normalize_category, normalize_requirement, validate_explanations, validate_scoring_items
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_PRODUCTS = ROOT / "data" / "demo-products.json"
+CURRENCY_CODES = {"CNY", "USD", "EUR", "GBP", "HKD", "JPY"}
+
+
+def detect_query_currency(query: str) -> str | None:
+    patterns = [
+        ("HKD", r"HK\$|\bHKD\b|港币|港元"),
+        ("USD", r"US\$|\bUSD\b|美元|\$\s*\d"),
+        ("EUR", r"€|\bEUR\b|欧元"),
+        ("GBP", r"£|\bGBP\b|英镑"),
+        ("JPY", r"JP¥|\bJPY\b|日元|日圆"),
+        ("CNY", r"人民币|\bRMB\b|\bCNY\b|￥|\d\s*元"),
+    ]
+    for currency, pattern in patterns:
+        if re.search(pattern, query, re.I):
+            return currency
+    return "AMBIGUOUS" if re.search(r"¥\s*\d", query) else None
 
 
 def load_products() -> list[dict[str, Any]]:
@@ -24,6 +41,7 @@ def load_products() -> list[dict[str, Any]]:
     if not isinstance(payload, list):
         raise ValueError("product catalog must be a JSON array")
     products = []
+    is_demo_catalog = path.resolve() == DEFAULT_PRODUCTS.resolve()
     for row in payload:
         if not isinstance(row, dict) or not row.get("id"):
             continue
@@ -33,16 +51,25 @@ def load_products() -> list[dict[str, Any]]:
             continue
         if price <= 0:
             continue
+        currency = str(row.get("currency") or ("CNY" if is_demo_catalog else "")).strip().upper()
+        if currency not in CURRENCY_CODES:
+            raise ValidationError("each catalog product must declare a supported currency; use --currency when cleaning a source CSV")
         item = dict(row)
         item["price"] = price
+        item["currency"] = currency
+        item["cat"] = normalize_category(item.get("cat"))
         products.append(item)
+    currencies = {item["currency"] for item in products}
+    if len(currencies) > 1:
+        raise ValidationError("mixed-currency catalogs are not supported; convert prices explicitly before recommendation")
     return products
 
 
 def _category_matches(product: dict[str, Any], category: str) -> bool:
-    if category in ("不限", "其他", ""):
+    normalized = normalize_category(category)
+    if normalized in ("不限", "其他", ""):
         return True
-    return str(product.get("cat", "")) == category
+    return normalize_category(product.get("cat")) == normalized
 
 
 def candidate_pool(
@@ -85,15 +112,21 @@ def recommend(query: str) -> dict[str, Any]:
     if len(query) > 1000:
         raise ValidationError("query is too long (maximum 1000 characters)")
 
+    products = load_products()
+    catalog_currency = products[0].get("currency", "CNY") if products else "CNY"
+    requested_currency = detect_query_currency(query)
+    if requested_currency == "AMBIGUOUS":
+        raise ValidationError("需求中的 ¥ 符号可能指 CNY 或 JPY，请明确标注人民币/CNY 或日元/JPY")
+    if requested_currency and requested_currency != catalog_currency:
+        raise ValidationError("需求币种 " + requested_currency + " 与商品库币种 " + catalog_currency + " 不一致；请先统一币种，系统不会自动换算汇率")
     parsed = chat_json(requirement_messages(query), max_tokens=900)
     requirement = normalize_requirement(parsed)
-    products = load_products()
     candidates, retrieval_mode = candidate_pool(products, requirement, query, limit=30)
     if not candidates:
         return {"requirement": requirement, "products": [], "candidate_count": 0, "retrieval_mode": retrieval_mode}
 
     candidate_payload = [
-        {key: product.get(key, "") for key in ("id", "cat", "name", "price", "cond", "brand", "description", "risk", "features", "risks", "reviews")}
+        {key: product.get(key, "") for key in ("id", "cat", "name", "price", "currency", "cond", "brand", "description", "risk", "features", "risks", "reviews")}
         for product in candidates
     ]
     model_scores = chat_json(scoring_messages(requirement, candidate_payload), max_tokens=5000)
@@ -122,7 +155,7 @@ def recommend(query: str) -> dict[str, Any]:
         {
             "id": item["id"], "name": item.get("name"), "price": item.get("price"),
             "condition": item.get("cond"), "brand": item.get("brand"),
-            "description": item.get("description"), "known_risk_evidence": item.get("risk_items", []),
+            "description": item.get("description"), "currency": item.get("currency"), "known_risk_evidence": item.get("risk_items", []),
             "score": item["score"], "grade": item["grade"], "parts": item["parts"],
         }
         for item in top20[:5]
@@ -148,4 +181,6 @@ def recommend(query: str) -> dict[str, Any]:
         "products": top20,
         "candidate_count": len(candidates),
         "retrieval_mode": retrieval_mode,
+        "currency": catalog_currency,
+        "catalog_version": os.getenv("REMARKET_CATALOG_VERSION") or ("private-catalog-v1.2" if os.getenv("REMARKET_PRODUCTS_PATH") else "demo-20-v1.2"),
     }

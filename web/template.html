@@ -39,7 +39,10 @@
       <div class="parsed" id="parsed"></div>
       <div class="sep"></div>
       <h2>03 / 对照实验记录</h2>
-      <p class="small">同一条需求分别切换 A/B/C 模式。计时需手动开始；记录保存在当前浏览器页面内，可导出 CSV。</p>
+      <p class="small">选择固定用例后，在同一需求下分别运行 A/B/C。记录保存在当前浏览器，可跨刷新恢复并导出 CSV。</p>
+      <label for="caseSelect">固定测试用例（20 条）</label>
+      <select id="caseSelect"><option value="">自定义需求</option></select>
+      <p class="small" id="caseNote">选择 Q01–Q20 自动载入对应需求；编辑需求后将按自定义用例记录。若本地 GLM 使用私有商品库，A/B 仍使用公开模拟商品池，不能将两者当作同商品池的配对实验。</p>
       <button class="secondary" id="startTimer">开始当前任务计时</button>
       <button class="secondary" id="record">记录当前模式</button>
       <button class="secondary" id="export">导出实验记录 CSV（<span id="count">0</span>）</button>
@@ -61,16 +64,33 @@
         <label>成色<select id="condition"></select></label>
         <label>最低价（元）<input id="min" type="number" min="0" placeholder="不限"></label>
         <label>最高价（元）<input id="max" type="number" min="0" placeholder="不限"></label>
+        <label>排序<select id="sort">
+          <option value="source">商品池原始顺序</option>
+          <option value="price_asc">价格从低到高</option>
+          <option value="price_desc">价格从高到低</option>
+          <option value="condition_desc">成色从新到旧</option>
+          <option value="condition_asc">成色从旧到新</option>
+        </select></label>
       </div>
       <div id="cards" class="cards" aria-live="polite"></div>
       <div class="pages"><button id="prev">上一页</button><span id="page"></span><button id="next">下一页</button></div>
     </section>
   </div>
-  <footer>RE:MARKET · Research prototype / v1.1 · 模拟数据与实验记录仅用于教学演示</footer>
+  <section class="experiment-panel" aria-labelledby="experimentTitle">
+    <div class="headrow">
+      <div><h2 id="experimentTitle">04 / A-B-C 实验工作台</h2><p class="small">按固定用例查看三种模式的完成情况。计时是页面操作时长，不等同于规范受试者决策时长。</p></div>
+      <span class="badge">20 cases · local only</span>
+    </div>
+    <div id="experimentStats" class="experiment-stats" aria-live="polite"></div>
+    <div id="experimentTable"></div>
+  </section>
+  <footer>RE:MARKET · Research prototype / v1.2 · 模拟数据与实验记录仅用于教学演示</footer>
 </main>
 <dialog id="detail"><button class="close" id="close">关闭</button><div id="detailContent"></div></dialog>
 <script defer src="./assets/engine.js"></script>
 <script defer src="./assets/products.js"></script>
+<script defer src="./assets/queries.js"></script>
 <script defer src="./assets/app.js"></script>
+<script defer src="./assets/experiment.js"></script>
 </body>
 </html>

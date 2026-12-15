@@ -51,6 +51,23 @@ test('baseline returns the unmodified source order', () => {
   assert.deepEqual(engine.recommend(products, {}, 'baseline').map(p => p.id), products.map(p => p.id));
 });
 
+test('traditional mode supports explicit single-dimension sorting', () => {
+  const result = engine.recommend(products, {}, 'traditional', { sort: 'price_asc' });
+  const prices = result.map(product => Number(product.price));
+  assert.deepEqual(prices, [...prices].sort((a, b) => a - b));
+  const original = engine.recommend(products, {}, 'traditional');
+  assert.deepEqual(original.map(product => product.id), products.map(product => product.id));
+});
+
+test('English category and budget aliases are recognized', () => {
+  const parsed = engine.parse('I need a used smartphone under $500');
+  assert.equal(parsed.category, '手机');
+  assert.equal(parsed.budget_max, 500);
+  assert.equal(engine.detectCurrency('I need a phone for $500'), 'USD');
+  assert.equal(engine.detectCurrency('预算2000元买手机'), 'CNY');
+  assert.equal(engine.detectCurrency('预算¥2000买手机'), 'AMBIGUOUS');
+});
+
 test('indifferent brand is neutral and not penalized', () => {
   const product = products.find(p => p.brand === '华为');
   const neutral = engine.assess(product, { budget_max: null, key_factors: [], indifferent_factors: ['品牌'], risk_sensitivity: '中' });

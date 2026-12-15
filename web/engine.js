@@ -4,8 +4,10 @@
   const BASE_WEIGHTS = { functionality_match: 30, budget_fit: 25, risk_match: 20, condition_quality: 15, brand_attitude: 10 };
   const CONDITION_SCORE = { '全新': 100, '全新未拆封': 100, '99新': 98, '几乎全新': 95, '95新': 90, '9成新': 80, '良好': 75, '8成新': 65, '一般': 55, '7成新': 50, '较差': 25, '未知': 50 };
   const CATEGORY_PATTERNS = [
-    ['手机', /手机|iphone|smartphone|安卓|华为手机|小米手机/i], ['笔记本', /笔记本|电脑|macbook|thinkpad|laptop|办公本/i],
-    ['平板', /平板|ipad|tablet/i], ['耳机', /耳机|headphone|earbuds/i], ['相机', /相机|camera|微单|单反/i]
+    ['手机', /手机|iphones?|smartphones?|cell ?phones?|mobile phones?|android|安卓|华为手机|小米手机/i],
+    ['笔记本', /笔记本|电脑|macbooks?|thinkpads?|laptops?|notebooks?|computers?|\bpc\b|办公本/i],
+    ['平板', /平板|ipads?|tablets?/i], ['耳机', /耳机|headphones?|earphones?|earbuds|headsets?/i],
+    ['相机', /相机|cameras?|dslr|mirrorless|微单|单反/i]
   ];
   const FACTORS = [
     ['电池续航', /电池|续航|健康度|耐用/], ['刷视频', /刷视频|视频|影音/], ['外观成色', /成色|外观|划痕|磨损|新一点/],
@@ -27,6 +29,21 @@
 
   function clamp(value, min, max) { return Math.max(min, Math.min(max, value)); }
 
+  function detectCurrency(query) {
+    const text = String(query || '');
+    const patterns = [
+      ['HKD', /HK\$|\bHKD\b|港币|港元/i],
+      ['USD', /US\$|\bUSD\b|美元|\$\s*\d/i],
+      ['EUR', /€|\bEUR\b|欧元/i],
+      ['GBP', /£|\bGBP\b|英镑/i],
+      ['JPY', /JP¥|\bJPY\b|日元|日圆/i],
+      ['CNY', /人民币|\bRMB\b|\bCNY\b|￥|\d\s*元/i]
+    ];
+    const found = patterns.find(([, pattern]) => pattern.test(text));
+    if (found) return found[0];
+    return /¥\s*\d/.test(text) ? 'AMBIGUOUS' : null;
+  }
+
   function parseBudget(text) {
     const source = String(text || '').replace(/,/g, '');
     const multiplier = unit => unit === '万' ? 10000 : unit ? 1000 : 1;
@@ -40,7 +57,8 @@
 
     const patterns = [
       /(?:预算|不超过|上限|最多|低于|以内|不高于|不超|至多|控制在|花费|花)\s*(?:为|在|约|大概)?\s*(\d+(?:\.\d+)?)\s*(万|千|k|K)?/,
-      /(\d+(?:\.\d+)?)\s*(万|千|k|K)?\s*(?:元|块)\s*(?:以内|以下|左右|预算)?/
+      /(\d+(?:\.\d+)?)\s*(万|千|k|K)?\s*(?:元|块)\s*(?:以内|以下|左右|预算)?/,
+      /(?:budget|under|below|up to|max(?:imum)?|within)\s*[$€£¥]?\s*(\d+(?:\.\d+)?)\s*(k|K)?/i
     ];
     for (const pattern of patterns) {
       const match = source.match(pattern);
@@ -157,14 +175,22 @@
     const source = Array.isArray(products) ? products : [], options = filters || {};
     if (mode === 'baseline') return source.slice();
     if (mode === 'traditional') {
-      return source.filter(product => {
+      const filtered = source.filter(product => {
         if (options.category && product.cat !== options.category) return false;
         if (options.brand && product.brand !== options.brand) return false;
         if (options.condition && product.cond !== options.condition) return false;
         if (options.min !== null && options.min !== undefined && options.min !== '' && Number(product.price) < Number(options.min)) return false;
         if (options.max !== null && options.max !== undefined && options.max !== '' && Number(product.price) > Number(options.max)) return false;
         return true;
-      }); // Traditional mode intentionally preserves the original order.
+      });
+      const conditionRank = product => CONDITION_SCORE[product.cond] ?? 50;
+      switch (options.sort || 'source') {
+        case 'price_asc': return filtered.sort((a, b) => Number(a.price) - Number(b.price));
+        case 'price_desc': return filtered.sort((a, b) => Number(b.price) - Number(a.price));
+        case 'condition_desc': return filtered.sort((a, b) => conditionRank(b) - conditionRank(a));
+        case 'condition_asc': return filtered.sort((a, b) => conditionRank(a) - conditionRank(b));
+        default: return filtered;
+      }
     }
     return candidatePool(source, requirement, 30)
       .map(product => assess(product, requirement))
@@ -173,7 +199,7 @@
   }
 
   const api = {
-    parse, recommend, assess, candidatePool, weightsForSensitivity,
+    parse, recommend, assess, candidatePool, weightsForSensitivity, detectCurrency,
     gradeForScore: score => score >= 90 ? '强烈推荐' : score >= 80 ? '推荐' : score >= 70 ? '谨慎推荐' : '不推荐'
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

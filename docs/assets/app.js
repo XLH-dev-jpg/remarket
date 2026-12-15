@@ -3,17 +3,28 @@
 const $ = id => document.getElementById(id);
 const PRODUCTS = window.REMARKET_PRODUCTS || [];
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
+const CATALOG_CURRENCY = String(PRODUCTS[0]?.currency || 'CNY').toUpperCase();
+let activeCurrency = CATALOG_CURRENCY;
+const CURRENCY_SYMBOLS = { CNY: '¥', USD: '$', EUR: '€', GBP: '£', HKD: 'HK$', JPY: '¥' };
+const formatPrice = (value, currency = activeCurrency) => (CURRENCY_SYMBOLS[currency] || (currency + ' ')) + Number(value).toLocaleString('zh-CN', { maximumFractionDigits: 2 });
+const currencyError = query => {
+  const requested = ReMarket.detectCurrency(query);
+  if (requested === 'AMBIGUOUS') return '需求中的 ¥ 符号可能指 CNY 或 JPY，请明确写出人民币/CNY 或日元/JPY。';
+  return requested && requested !== activeCurrency
+    ? '当前商品库币种为 ' + activeCurrency + '，但需求中检测到 ' + requested + '。系统不自动换算汇率，请统一币种后再试。'
+    : '';
+};
 
 let mode = 'assisted';
 let requirement = ReMarket.parse($('query').value);
 let submittedQuery = $('query').value;
 let page = 0;
 let results = [];
-let records = [];
 let modelResults = null;
-let modelType = 'rule';
+let modelCurrency = null;
+let modelCatalogVersion = null;
 let busy = false;
-let timerStartedAt = null;
+let catalogVersion = 'demo-20-v1.2';
 
 const MODE_NAMES = { baseline: '无 AI 基线', traditional: '传统条件筛选', assisted: 'AI 辅助推荐' };
 const DIMENSION_NAMES = {
@@ -36,13 +47,14 @@ function currentFilters() {
     brand: $('brand').value,
     condition: $('condition').value,
     min: $('min').value === '' ? null : Number($('min').value),
-    max: $('max').value === '' ? null : Number($('max').value)
+    max: $('max').value === '' ? null : Number($('max').value),
+    sort: $('sort')?.value || 'source'
   };
 }
 
 function renderRequirement() {
   const values = {
-    '预算上限': requirement.budget_max == null ? '未指定' : `¥${Number(requirement.budget_max).toLocaleString('zh-CN')}`,
+    '预算上限': requirement.budget_max == null ? '未指定' : formatPrice(requirement.budget_max),
     '商品品类': requirement.category || '不限',
     '重点偏好': (requirement.key_factors || []).join('、') || '未指定',
     '不在意因素': (requirement.indifferent_factors || []).join('、') || '未指定',
@@ -70,7 +82,7 @@ function renderCards() {
       <div class="cardbody">
         <div class="meta">${esc(product.brand)} · ${esc(product.cond)} · 模拟商品</div>
         <h3>${esc(product.name)}</h3>
-        <div class="price">¥${Number(product.price).toLocaleString('zh-CN')}</div>
+        <div class="price">${esc(formatPrice(product.price, product.currency || CATALOG_CURRENCY))}</div>
         ${assisted ? `<div class="grade">${esc(product.grade || '匹配评分')} · ${esc(product.engine === 'glm' ? 'GLM' : '规则引擎')}</div>
           <div class="bar"><i style="width:${Math.max(0, Math.min(100, Number(product.score) || 0))}%"></i></div>
           <div class="reason"><b>匹配依据</b><br>${esc(product.reason || '查看评分明细')}</div>
@@ -90,6 +102,13 @@ function render() {
   $('filters').hidden = mode !== 'traditional';
   $('filters').style.display = mode === 'traditional' ? 'grid' : 'none';
   $('resultTitle').textContent = MODE_NAMES[mode];
+  if (mode === 'assisted' && modelResults !== null) {
+    activeCurrency = modelCurrency || CATALOG_CURRENCY;
+    catalogVersion = modelCatalogVersion || 'local-catalog-v1.2';
+  } else {
+    activeCurrency = CATALOG_CURRENCY;
+    catalogVersion = 'demo-20-v1.2';
+  }
   renderRequirement();
 
   if (mode === 'baseline') {
@@ -97,7 +116,7 @@ function render() {
     $('modeNote').textContent = '按当前商品池的原始顺序展示，不进行 AI 评分、筛选或解释。';
   } else if (mode === 'traditional') {
     results = ReMarket.recommend(PRODUCTS, requirement, 'traditional', currentFilters());
-    $('modeNote').textContent = '按品类、品牌、成色和价格区间手动筛选；过滤后保留原始顺序，不额外排序。';
+    $('modeNote').textContent = '按品类、品牌、成色和价格区间手动筛选；可选价格或成色单一维度排序，默认保留原始顺序。';
   } else if (modelResults !== null) {
     results = modelResults;
     $('modeNote').textContent = '本地 GLM 模式：品类与预算（1.2 倍容差）粗筛，最多 30 个候选，五维评分后输出 Top 20；Top 5 提供模型解释。风险字段保留原文依据。';
@@ -105,23 +124,31 @@ function render() {
     results = ReMarket.recommend(PRODUCTS, requirement, 'assisted');
     $('modeNote').textContent = '公开网页使用可复现规则引擎：品类与预算（1.2 倍容差）粗筛，最多 30 个候选，五维加权排序并输出 Top 20。不是实时大模型推理。';
   }
+  window.REMARKET_CURRENT_RESULTS = results;
+  window.REMARKET_CURRENT_MODE = mode;
+  window.REMARKET_CURRENT_ENGINE = mode === 'assisted' ? (modelResults !== null ? 'glm' : 'rule') : 'none';
+  window.REMARKET_CURRENT_CATALOG_VERSION = catalogVersion;
   renderCards();
 }
 
 function analyze() {
   const query = $('query').value.trim();
+  activeCurrency = CATALOG_CURRENCY;
   if (!query) {
     $('error').textContent = '请输入购物需求。';
     return;
   }
+  const mismatch = currencyError(query);
+  if (mismatch) { $('error').textContent = mismatch; return; }
   $('error').textContent = '';
   submittedQuery = query;
   requirement = ReMarket.parse(query);
   modelResults = null;
-  modelType = 'rule';
+  modelCurrency = null;
+  modelCatalogVersion = null;
+  catalogVersion = 'demo-20-v1.2';
   mode = 'assisted';
   page = 0;
-  timerStartedAt = null;
   render();
 }
 
@@ -132,7 +159,7 @@ document.querySelectorAll('[data-q]').forEach(button => {
 document.querySelectorAll('[data-mode]').forEach(button => {
   button.onclick = () => { mode = button.dataset.mode; page = 0; render(); };
 });
-['category', 'brand', 'condition', 'min', 'max'].forEach(id => {
+['category', 'brand', 'condition', 'min', 'max', 'sort'].forEach(id => {
   $(id).onchange = () => { page = 0; render(); };
 });
 $('prev').onclick = () => { page -= 1; renderCards(); };
@@ -151,53 +178,11 @@ $('cards').onclick = event => {
     ? `<h3>已校验风险证据</h3>${product.risk_items.map(item => `<p class="risk"><b>${esc(item.severity)}</b> · ${esc(item.description)}<br><small>原文证据：${esc(item.evidence)}</small></p>`).join('')}`
     : '';
   $('detailContent').innerHTML = `<h2>${esc(product.name)}</h2>
-    <p>¥${Number(product.price).toLocaleString('zh-CN')} · ${esc(product.cond)} · ${esc(product.brand)}</p>
+    <p>${esc(formatPrice(product.price, product.currency || CATALOG_CURRENCY))} · ${esc(product.cond)} · ${esc(product.brand)}</p>
     <p><b>模拟描述：</b>${esc(product.description)}</p><p><b>数据来源：</b>${esc(product.source || '公开演示模拟数据')}</p>
     ${mode === 'assisted' ? `<p><b>匹配分：</b>${esc(product.score)} / 100 · ${esc(product.grade || '')}</p><div class="reason">${esc(product.reason || '')}</div><div class="risk">${esc(product.risk_warning || product.risk || '当前样本未提供明确风险记录，仍需自行验机。')}</div>${parts}${riskItems}` : ''}
     <p class="small">本项目不支持真实交易或实物鉴定；请独立核实商品描述、维修记录和售后条件。</p>`;
   $('detail').showModal();
-};
-
-$('startTimer').onclick = () => {
-  timerStartedAt = performance.now();
-  $('feedback').textContent = '计时已开始。完成当前模式判断后，点击“记录当前模式”。';
-};
-
-$('record').onclick = () => {
-  const elapsed = timerStartedAt === null ? '' : ((performance.now() - timerStartedAt) / 1000).toFixed(2);
-  const filter = mode === 'traditional' ? currentFilters() : {};
-  records.push({
-    timestamp: new Date().toISOString(), query: submittedQuery, mode,
-    engine: mode === 'assisted' ? (modelResults !== null ? 'glm' : 'rule') : 'none',
-    filters: JSON.stringify(filter), top6_ids: results.slice(0, 6).map(item => item.id).join('|'),
-    top6_risk_output: mode === 'assisted' ? results.slice(0, 6).map(item => item.risk_warning || item.risk || '').join('|') : '',
-    task_seconds: elapsed
-  });
-  $('count').textContent = records.length;
-  $('feedback').textContent = elapsed ? `已记录当前模式，任务计时 ${elapsed} 秒。` : '已记录当前模式；本次未启动计时，task_seconds 留空。';
-  timerStartedAt = null;
-};
-
-$('clear').onclick = () => {
-  records = [];
-  $('count').textContent = '0';
-  $('feedback').textContent = '当前页面内的实验记录已清空。';
-};
-
-$('export').onclick = () => {
-  if (!records.length) {
-    $('feedback').textContent = '请先记录至少一组结果。';
-    return;
-  }
-  const keys = ['timestamp', 'query', 'mode', 'engine', 'filters', 'top6_ids', 'top6_risk_output', 'task_seconds'];
-  const quote = value => `"${String(value ?? '').replace(/^[=+\-@\t\r]/, char => `'${char}`).replace(/"/g, '""')}"`;
-  const csv = '\ufeff' + [keys.join(','), ...records.map(record => keys.map(key => quote(record[key])).join(','))].join('\r\n');
-  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = 'remarket-experiment-records.csv';
-  anchor.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
 
 if (location.protocol.startsWith('http')) {
@@ -226,10 +211,12 @@ $('llm').onclick = async () => {
     submittedQuery = query;
     requirement = payload.requirement;
     modelResults = payload.products || [];
-    modelType = 'glm';
+    modelCurrency = String(payload.currency || CATALOG_CURRENCY).toUpperCase();
+    modelCatalogVersion = payload.catalog_version || 'local-catalog-v1.2';
+    activeCurrency = modelCurrency;
+    catalogVersion = modelCatalogVersion;
     mode = 'assisted';
     page = 0;
-    timerStartedAt = null;
     $('error').textContent = '';
     render();
   } catch (error) {
@@ -241,4 +228,14 @@ $('llm').onclick = async () => {
   }
 };
 
+window.REMARKET_ANALYZE = analyze;
+window.REMARKET_LOAD_QUERY = query => { $('query').value = query; analyze(); };
+window.REMARKET_GET_STATE = () => ({
+  query: $('query').value.trim(), mode,
+  engine: mode === 'assisted' ? (modelResults !== null ? 'glm' : 'rule') : 'none',
+  results: Array.isArray(results) ? results.slice() : [],
+  filters: mode === 'traditional' ? currentFilters() : {},
+  currency: activeCurrency,
+  catalog_version: catalogVersion
+});
 render();
