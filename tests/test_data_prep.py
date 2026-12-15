@@ -44,7 +44,7 @@ class DataPrepTests(unittest.TestCase):
 
     def test_currency_column_conflict_is_rejected(self):
         rows = [{"id": "1", "name": "Phone", "price": "$100", "currency": "CNY", "category": "phone", "condition": "good"}]
-        with self.assertRaisesRegex(ValueError, "conflicts with currency column"):
+        with self.assertRaisesRegex(ValueError, "conflicts with declared currency"):
             clean_rows(rows, {}, 100000)
 
     def test_default_currency_conflict_is_rejected(self):
