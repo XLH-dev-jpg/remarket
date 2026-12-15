@@ -1,0 +1,22 @@
+{
+  "source": "D-4 二手商品消费者认知决策辅助系统(3).pptx",
+  "reported_pipeline": {
+    "raw_rows": 148253,
+    "after_deduplication": 147028,
+    "after_cleaning": 146283,
+    "reported_sample_size": 10000,
+    "deduplication_key": ["name", "price", "condition"],
+    "drop_if_missing": ["name", "price", "category"],
+    "price_filter": {"greater_than": 0, "less_than_or_equal_to": 100000},
+    "condition_mapping": {"1": "全新", "2": "几乎全新", "3": "良好", "4": "一般", "5": "较差"}
+  },
+  "public_repository": {
+    "demo_product_count": 20,
+    "synthetic_query_count": 20,
+    "raw_source_csv_included": false,
+    "full_10000_item_knowledge_base_included": false,
+    "vector_database_included": false
+  },
+  "reproducibility_note": "PPT 中的清洗数量属于汇报记录。原始 CSV 未纳入公开仓库，因此这些数量尚未由公开仓库中的脚本对同一份源数据重新验证。运行 scripts/prepare_data.py 后应以本次生成的 cleaning-stats.json 为准。",
+  "rights_note": "公开前需确认原始数据集许可、币种及商品文本的再分发权限。"
+}

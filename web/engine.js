@@ -1,10 +1,181 @@
-(function(global){
-'use strict';
-const conditions={'99新':100,'95新':85,'9成新':65,'8成新':40,'全新未拆封':100};
-const groups=[['手机',/手机|iphone|smartphone|安卓/i],['笔记本',/笔记本|电脑|macbook|thinkpad|laptop|办公本/i],['平板',/平板|ipad/i],['耳机',/耳机|headphone/i],['相机',/相机|camera/i]];
-const patterns=[['电池续航',/电池|续航|健康度/,/电池|续航|健康度/],['外观成色',/成色|外观|划痕|磨损|新一点/,/成色|外观|划痕|磨损/],['性能配置',/性能|配置|内存|办公|游戏|剪辑|刷视频|流畅/,/性能|配置|内存|办公|游戏|芯片|流畅|处理器|存储|网课/],['售后保障',/保修|售后|质保|翻新/,/保修|售后|质保/],['价格性价比',/便宜|性价比|价格优先|省钱/,/价格/]];
-function parse(query){const q=query.trim();let budget=null;const m=q.match(/(?:预算|不超过|上限|最多|低于|以内|不高于|不超|至多)\s*(?:为|在|约|大概)?\s*(\d+(?:\.\d+)?)\s*(万|千|k|K)?/)||q.match(/(\d+(?:\.\d+)?)\s*(万|千|k|K)?\s*(?:元|块)\s*(?:以内|以下|左右|预算)?/);if(m)budget=Number(m[1])*(m[2]==='万'?10000:m[2]?1000:1);const cat=groups.find(g=>g[1].test(q));const factors=patterns.filter(g=>g[1].test(q)).map(g=>g[0]);return {budget_max:budget,category:cat?cat[0]:'不限',key_factors:factors,indifferent_factors:/不在意品牌|不太在意品牌|品牌不限/.test(q)?['品牌']:[],risk_sensitivity:/担心|谨慎|怕|不要.*(?:维修|翻新|烧屏)|风险敏感/.test(q)?'高':/不介意风险|风险不敏感/.test(q)?'低':'中'};}
-function assess(p,r){const price=r.budget_max===null?75:Math.max(0,100-40*p.price/Math.max(1,r.budget_max));const condition=conditions[p.cond]??50;const riskText=p.risk||'';const battery=Number(p.description.match(/电池健康度\s*(\d+)%/)?.[1]||0);const risk=/(烧屏|第三方|维修|非原装|衰减|翻新|异响|故障)/.test(riskText)?35:65;const relevant=patterns.filter(g=>r.key_factors.includes(g[0]));const preference=relevant.length?relevant.reduce((s,g)=>s+(g[0]==='电池续航'&&battery?battery:g[0]==='外观成色'?condition:g[0]==='价格性价比'?price:g[2].test(p.description)?80:40),0)/relevant.length:65;const riskWeight=r.risk_sensitivity==='高'?0.35:r.risk_sensitivity==='低'?0.15:0.25;const weights={budget:0.20,condition:0.15,category:0.10,preference:0.55-riskWeight,risk:riskWeight};const parts={budget:price,condition,category:100,preference,risk};const score=Math.round(Object.keys(parts).reduce((s,k)=>s+weights[k]*parts[k],0));return {...p,score,parts,weights,reason:`${r.budget_max===null?'未设置预算上限':`低于或等于预算，剩余 ¥${(r.budget_max-p.price).toLocaleString('zh-CN')}`}；成色 ${p.cond}；偏好相关描述：${p.description}。`};}
-function recommend(products,req,mode,filters={}){if(mode==='baseline')return products.slice();if(mode==='traditional')return products.filter(p=>(!filters.category||p.cat===filters.category)&&(!filters.brand||p.brand===filters.brand)&&(!filters.condition||p.cond===filters.condition)&&(filters.max===null||filters.max===undefined||p.price<=filters.max)).sort((a,b)=>filters.sort==='price'?a.price-b.price:filters.sort==='condition'?(conditions[b.cond]||0)-(conditions[a.cond]||0):0);return products.filter(p=>(req.category==='不限'||p.cat===req.category)&&(req.budget_max===null||p.price<=req.budget_max)).map(p=>assess(p,req)).sort((a,b)=>b.score-a.score||a.price-b.price||a.id.localeCompare(b.id));}
-const api={parse,recommend,assess};if(typeof module!=='undefined')module.exports=api;else global.ReMarket=api;
-})(typeof window!=='undefined'?window:globalThis);
+(function (global) {
+  'use strict';
+
+  const BASE_WEIGHTS = { functionality_match: 30, budget_fit: 25, risk_match: 20, condition_quality: 15, brand_attitude: 10 };
+  const CONDITION_SCORE = { '全新': 100, '全新未拆封': 100, '99新': 98, '几乎全新': 95, '95新': 90, '9成新': 80, '良好': 75, '8成新': 65, '一般': 55, '7成新': 50, '较差': 25, '未知': 50 };
+  const CATEGORY_PATTERNS = [
+    ['手机', /手机|iphone|smartphone|安卓|华为手机|小米手机/i], ['笔记本', /笔记本|电脑|macbook|thinkpad|laptop|办公本/i],
+    ['平板', /平板|ipad|tablet/i], ['耳机', /耳机|headphone|earbuds/i], ['相机', /相机|camera|微单|单反/i]
+  ];
+  const FACTORS = [
+    ['电池续航', /电池|续航|健康度|耐用/], ['刷视频', /刷视频|视频|影音/], ['外观成色', /成色|外观|划痕|磨损|新一点/],
+    ['性能配置', /性能|配置|内存|处理器|芯片|游戏|剪辑|流畅|数据分析/], ['办公便携', /办公|网课|通勤|轻便|轻薄|便携/],
+    ['影像拍摄', /拍照|摄影|人像|相机|对焦|影像/], ['售后保障', /保修|售后|质保/], ['降噪音质', /降噪|音质|通话/],
+    ['价格性价比', /便宜|性价比|价格优先|省钱|实惠/]
+  ];
+  const FACTOR_MATCHERS = {
+    '电池续航': /电池|续航|健康度|5500mah|电量/i, '刷视频': /视频|影音|屏幕|流畅|续航/i,
+    '外观成色': /成色|外观|划痕|磨损|全新|几乎全新/i, '性能配置': /性能|配置|内存|处理器|芯片|骁龙|麒麟|a15|游戏|剪辑/i,
+    '办公便携': /办公|网课|商务|键盘|轻薄|通勤|便携/i, '影像拍摄': /影像|拍照|摄影|人像|对焦|相机/i,
+    '售后保障': /保修|售后|质保|退换/i, '降噪音质': /降噪|音质|耳机|通话/i, '价格性价比': /价格|便宜|实惠|性价比/i
+  };
+  const BRAND_ALIASES = [
+    ['Apple', /苹果|apple|iphone|macbook/i], ['华为', /华为|huawei/i], ['小米', /小米|mi|redmi/i], ['荣耀', /荣耀|honor/i],
+    ['OPPO', /oppo/i], ['vivo', /vivo/i], ['三星', /三星|samsung/i], ['联想', /联想|lenovo|thinkpad/i],
+    ['戴尔', /戴尔|dell/i], ['惠普', /惠普|hp/i], ['华硕', /华硕|asus/i]
+  ];
+
+  function clamp(value, min, max) { return Math.max(min, Math.min(max, value)); }
+
+  function parseBudget(text) {
+    const source = String(text || '').replace(/,/g, '');
+    const multiplier = unit => unit === '万' ? 10000 : unit ? 1000 : 1;
+    const range = source.match(/(\d+(?:\.\d+)?)\s*(万|千|k|K)?\s*(?:到|至|[-~～])\s*(\d+(?:\.\d+)?)\s*(万|千|k|K)?/);
+    if (range) return Number(range[3]) * multiplier(range[4] || range[2]);
+
+    const chinese = source.match(/(?:预算|最多|不超过|控制在|花)\s*(?:在|为)?\s*(一万|两万|三千五|三千|两千五|两千|一千五|一千|五千)/);
+    if (chinese) {
+      return ({ '一万': 10000, '两万': 20000, '三千五': 3500, '三千': 3000, '两千五': 2500, '两千': 2000, '一千五': 1500, '一千': 1000, '五千': 5000 })[chinese[1]];
+    }
+
+    const patterns = [
+      /(?:预算|不超过|上限|最多|低于|以内|不高于|不超|至多|控制在|花费|花)\s*(?:为|在|约|大概)?\s*(\d+(?:\.\d+)?)\s*(万|千|k|K)?/,
+      /(\d+(?:\.\d+)?)\s*(万|千|k|K)?\s*(?:元|块)\s*(?:以内|以下|左右|预算)?/
+    ];
+    for (const pattern of patterns) {
+      const match = source.match(pattern);
+      if (match) {
+        const value = Number(match[1]) * multiplier(match[2]);
+        if (Number.isFinite(value) && value > 0) return value;
+      }
+    }
+    return null;
+  }
+
+  function parse(query) {
+    const text = String(query || '').trim();
+    const categoryMatch = CATEGORY_PATTERNS.find(([, pattern]) => pattern.test(text));
+    const keyFactors = FACTORS.filter(([, pattern]) => pattern.test(text)).map(([name]) => name);
+    const brandMatch = BRAND_ALIASES.find(([, pattern]) => pattern.test(text));
+    if (brandMatch && !/品牌无所谓|不在意品牌|不太在意品牌|品牌不限/.test(text)) keyFactors.push(brandMatch[0]);
+    const indifferent = [];
+    if (/品牌无所谓|不在意品牌|不太在意品牌|品牌不限/.test(text)) indifferent.push('品牌');
+    if (/外观.*(?:无所谓|不在意|可以接受|没关系)|划痕.*(?:无所谓|可以接受|没关系)/.test(text)) indifferent.push('外观成色');
+    if (/小瑕疵.*(?:无所谓|可以接受)|轻微划痕.*(?:无所谓|可以接受)/.test(text)) indifferent.push('小瑕疵');
+    const sensitivity = /不介意风险|风险不敏感|不太在意风险|小瑕疵.*无所谓/.test(text) ? '低'
+      : /担心|害怕|怕.*(?:维修|翻新|故障)|风险敏感|不要.*(?:维修|翻新|烧屏|拆修)|严格验机/.test(text) ? '高' : '中';
+    return { budget_max: parseBudget(text), category: categoryMatch ? categoryMatch[0] : '不限', key_factors: [...new Set(keyFactors)], indifferent_factors: [...new Set(indifferent)], risk_sensitivity: sensitivity };
+  }
+
+  function weightsForSensitivity(sensitivity) {
+    const riskWeight = sensitivity === '高' || sensitivity === 'high' ? 30 : sensitivity === '低' || sensitivity === 'low' ? 10 : 20;
+    const scale = (100 - riskWeight) / 80;
+    return {
+      functionality_match: BASE_WEIGHTS.functionality_match * scale, budget_fit: BASE_WEIGHTS.budget_fit * scale,
+      risk_match: riskWeight, condition_quality: BASE_WEIGHTS.condition_quality * scale, brand_attitude: BASE_WEIGHTS.brand_attitude * scale
+    };
+  }
+
+  function productText(product) { return [product.name, product.cat, product.brand, product.cond, product.description, product.features, product.risk].filter(Boolean).join(' '); }
+
+  function featureScore(product, requirement) {
+    const factors = Array.isArray(requirement.key_factors) ? requirement.key_factors : [];
+    if (!factors.length) return { score: 70, matched: [] };
+    const text = productText(product), matched = [];
+    for (const factor of factors) {
+      const escaped = String(factor).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const matcher = FACTOR_MATCHERS[factor] || new RegExp(escaped, 'i');
+      if (matcher.test(text)) matched.push(factor);
+    }
+    return { score: Math.round(matched.length / factors.length * 100), matched };
+  }
+
+  function severityForText(text) {
+    if (/烧屏|主板故障|进水|拆修|翻新|非原装|第三方更换|屏幕更换|电池鼓包|无法开机|严重损坏/i.test(text)) return 'High';
+    if (/维修|已过保|无保修|电池健康度仅|电池.*衰减|异响|松动|进灰|不提供退换|明显划痕|循环约/i.test(text)) return 'Medium';
+    if (/轻微|使用痕迹|存储仅|屏幕偏小|亮度受限|系统更新支持有限/i.test(text)) return 'Low';
+    return 'Low';
+  }
+
+  function riskScore(product, sensitivity) {
+    const text = String(product.risk || '').trim();
+    if (!text) return 70; // Unknown is not treated as risk-free.
+    const clauses = text.split(/[；;，,。]/).map(x => x.trim()).filter(Boolean);
+    const penalty = clauses.reduce((sum, clause) => sum + ({ High: 45, Medium: 25, Low: 10 }[severityForText(clause)]), 0);
+    const multiplier = sensitivity === '高' ? 1.25 : sensitivity === '低' ? 0.75 : 1;
+    return Math.round(clamp(100 - penalty * multiplier, 0, 100));
+  }
+
+  function budgetScore(product, requirement) {
+    const budget = requirement.budget_max;
+    if (budget === null || budget === undefined) return 70;
+    const ratio = Number(product.price) / Math.max(1, Number(budget));
+    if (ratio <= 1) return 100;
+    return Math.round(clamp(100 - ((ratio - 1) / 0.2) * 100, 0, 100));
+  }
+
+  function conditionScore(product) { return CONDITION_SCORE[product.cond] ?? 50; }
+
+  function brandScore(product, requirement) {
+    if ((requirement.indifferent_factors || []).some(x => /品牌/.test(x))) return 70;
+    const wanted = BRAND_ALIASES.find(([name]) => (requirement.key_factors || []).includes(name));
+    if (!wanted) return 70;
+    return String(product.brand || '').toLowerCase() === wanted[0].toLowerCase() ? 100 : 0;
+  }
+
+  function assess(product, requirement) {
+    const functionality = featureScore(product, requirement);
+    const parts = {
+      functionality_match: functionality.score, budget_fit: budgetScore(product, requirement),
+      risk_match: riskScore(product, requirement.risk_sensitivity), condition_quality: conditionScore(product),
+      brand_attitude: brandScore(product, requirement)
+    };
+    const weights = weightsForSensitivity(requirement.risk_sensitivity);
+    const score = Math.round(Object.keys(parts).reduce((sum, key) => sum + parts[key] * weights[key] / 100, 0));
+    const budgetText = requirement.budget_max == null ? '未设置预算上限' : `预算 ¥${Number(requirement.budget_max).toLocaleString('zh-CN')}，商品价格 ¥${Number(product.price).toLocaleString('zh-CN')}`;
+    const matchedText = functionality.matched.length ? functionality.matched.join('、') : '暂无明确偏好命中';
+    const riskText = product.risk || '当前样本未提供明确风险记录，仍需自行验机';
+    return {
+      ...product, score, grade: score >= 90 ? '强烈推荐' : score >= 80 ? '推荐' : score >= 70 ? '谨慎推荐' : '不推荐',
+      parts, weights, matched_features: functionality.matched,
+      reason: `功能偏好：${matchedText}；${budgetText}；成色：${product.cond || '未知'}。`,
+      risk_warning: riskText, risk_severity: product.risk ? severityForText(product.risk) : '未知', engine: 'rule'
+    };
+  }
+
+  function candidatePool(products, requirement, limit) {
+    const cap = limit || 30;
+    const budgetCeiling = requirement.budget_max == null ? null : Number(requirement.budget_max) * 1.2;
+    return products.filter(product => {
+      if (requirement.category && !['不限', '其他'].includes(requirement.category) && product.cat !== requirement.category) return false;
+      if (budgetCeiling !== null && Number(product.price) > budgetCeiling) return false;
+      return true;
+    }).slice(0, cap);
+  }
+
+  function recommend(products, requirement, mode, filters) {
+    const source = Array.isArray(products) ? products : [], options = filters || {};
+    if (mode === 'baseline') return source.slice();
+    if (mode === 'traditional') {
+      return source.filter(product => {
+        if (options.category && product.cat !== options.category) return false;
+        if (options.brand && product.brand !== options.brand) return false;
+        if (options.condition && product.cond !== options.condition) return false;
+        if (options.min !== null && options.min !== undefined && options.min !== '' && Number(product.price) < Number(options.min)) return false;
+        if (options.max !== null && options.max !== undefined && options.max !== '' && Number(product.price) > Number(options.max)) return false;
+        return true;
+      }); // Traditional mode intentionally preserves the original order.
+    }
+    return candidatePool(source, requirement, 30)
+      .map(product => assess(product, requirement))
+      .sort((a, b) => b.score - a.score || Number(a.price) - Number(b.price) || String(a.id).localeCompare(String(b.id)))
+      .slice(0, 20);
+  }
+
+  const api = {
+    parse, recommend, assess, candidatePool, weightsForSensitivity,
+    gradeForScore: score => score >= 90 ? '强烈推荐' : score >= 80 ? '推荐' : score >= 70 ? '谨慎推荐' : '不推荐'
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else global.ReMarket = api;
+})(typeof window !== 'undefined' ? window : globalThis);

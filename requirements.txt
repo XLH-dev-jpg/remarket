@@ -1,1 +1,1 @@
-# Runtime uses only Python 3.10+ standard library; no pip packages required.
+# Core runtime and tests use Python standard library only.

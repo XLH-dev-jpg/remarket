@@ -1,137 +1,169 @@
 # RE:MARKET · 二手商品消费者认知决策辅助系统
 
-> **买二手，不靠猜。** 一个围绕二手商品信息不对称、需求理解与风险解释的消费者决策研究原型。源自 D-4 小组 2026 年 11 月项目汇报与原始 Demo。
+> **买二手，不靠猜。** 将自然语言购物需求转化为结构化条件，并把商品匹配依据、已知风险与原文证据放在同一决策界面中。
 
-![项目界面](docs/preview.png)
+[在线 Demo](https://xlh-dev-jpg.github.io/remarket/) · [GitHub 仓库](https://github.com/XLH-dev-jpg/remarket) · [项目规格](docs/PROJECT_SPEC.md) · [实验协议](docs/EXPERIMENT.md)
 
-## 1. 项目价值与功能
+## 1. 项目简介
 
-将自然语言购物需求结构化为预算、品类、关注项、忽略项、风险敏感度；以同一商品池对照三种推荐模式，帮助用户识别预算匹配和需要核验的风险。
+RE:MARKET 面向二手交易中的信息不对称问题，围绕“需求解析—商品特征与风险挖掘—多因素评分排序—可解释生成”构建消费者决策辅助研究原型。系统不是电商平台，不提供真实下单、实物鉴定、市场报价或真实卖家信息。
 
-| 模式 | 实现 | 使用条件 |
+### 四个核心模块
+
+1. **需求解析**：把自然语言拆解为预算上限、商品品类、重点偏好、不在意因素、风险敏感度五个字段。
+2. **商品特征与风险挖掘**：从商品名称、成色、卖家描述和买家评论中提取 features 与 risks；每条风险要求保留原文 evidence。
+3. **多因素评分排序**：品类与预算先进行规则粗筛（预算上限的 1.2 倍容差，最多 30 个候选），再按五维评分排序，输出 Top 20。
+4. **可解释生成**：对 Top 5 生成推荐理由；风险提示保留商品记录中的原文，不将模型推测写成事实。
+
+### 五维基准权重
+
+| 评分维度 | 基准权重 |
+| --- | ---: |
+| 需求功能匹配 | 30% |
+| 预算符合度 | 25% |
+| 风险匹配度 | 20% |
+| 成色质量 | 15% |
+| 品牌态度 | 10% |
+
+风险敏感度高时，风险维度权重调整为 30%；低时调整为 10%；其余维度按比例缩放，保证权重总和为 100%。总分由程序端重新计算，不直接采信模型返回的总分。推荐等级为：≥90 强烈推荐、80–89 推荐、70–79 谨慎推荐、<70 不推荐。评分不是购买概率、质量认证或实验准确率。
+
+## 2. 三种推荐模式
+
+| 模式 | 逻辑 | 输出 |
 | --- | --- | --- |
-| A 无 AI | 原始列表、分页、详情 | 无需密钥 |
-| B 传统推荐 | 品类 / 品牌 / 成色 / 最高价筛选，价格或成色排序 | 无需密钥 |
-| C 辅助推荐 | 硬约束筛选、五维动态评分、匹配依据、风险提示 | 浏览器可复现规则版 |
-| C GLM 实时模式 | 服务端需求解析与候选评分、ID/预算/分数校验、源风险展示 | 本地 Python 服务 + 自有 API Key |
+| A · 无 AI | 按商品池原始顺序展示，不进行评分和解释 | 商品列表、基础字段 |
+| B · 传统推荐 | 手动按品类、品牌、成色、最低价和最高价筛选，保留原始顺序 | 条件筛选结果 |
+| C · AI 辅助 | 需求解析、候选粗筛、五维评分、Top 20 排序、Top 5 解释 | 匹配分、评分明细、推荐理由、风险提示 |
 
-公开演示包含原 Demo 的 12 部手机、8 台笔记本（均为模拟商品），另附原始 40 条模拟需求。它不是电商平台，不提供真实下单、实物鉴定、市场报价或真实卖家信息。公开演示**不调用 LLM**；本地 GLM 模式保留可选真实调用。匹配分是启发式评分或模型判断，不是准确率、概率或实验提升百分比。
+## 3. 公开 Demo 与本地 GLM 模式
 
-## 2. 运行
+### GitHub Pages 公开演示
 
-### 直接浏览（零依赖）
+**https://xlh-dev-jpg.github.io/remarket/**
 
-打开 `docs/index.html` 即可，无需网络、安装、密钥；所有资源内嵌。也可运行：
+- 纯静态网页，无需安装、登录或 API Key。
+- 浏览器端使用可复现的规则引擎演示三种模式。
+- 使用 `data/demo-products.json` 中的 20 条模拟商品。
+- 不会在公开网页中调用大模型，也不暴露任何服务端密钥。
 
-```bash
-python -m http.server 8080 --directory docs
-```
+### 本地 GLM 服务
 
-然后访问 `http://localhost:8080/`。
+运行本地 Python 服务后，可以调用智谱 GLM 完成需求解析、候选评分和 Top 5 解释。API Key 只从环境变量读取。
 
-### 本地真实 LLM 模式（Python 3.10+）
-
-Windows PowerShell：
+**Windows PowerShell**
 
 ```powershell
 $env:ZHIPU_API_KEY="YOUR_NEW_KEY"
+$env:ZHIPU_MODEL="glm-4-flash"
 python api/server.py
 ```
 
-macOS / Linux：
+**macOS / Linux**
 
 ```bash
 export ZHIPU_API_KEY='YOUR_NEW_KEY'
+export ZHIPU_MODEL='glm-4-flash'
 python api/server.py
 ```
 
-访问 `http://127.0.0.1:8501`。有密钥时会出现实时 GLM 按钮；模型名可通过 `ZHIPU_MODEL` 设置。不配置密钥亦可正常使用规则版。请求只从本地服务发送至智谱 API；不要输入隐私或敏感信息。API 是否可用、计费与配额取决于你的服务账户。本服务默认仅绑定本机，不是公网生产后端。
+打开 `http://127.0.0.1:8501`。服务未配置密钥时，页面仍可使用规则演示；配置后会出现“使用 GLM 实时解析与推荐”按钮。模型调用、计费和可用额度取决于智谱账户；本仓库未代替用户执行真实 API 联调。
 
-### Docker 静态演示
+> 默认只监听 `127.0.0.1`。不要将开发服务器或含密钥的实例直接暴露到公网。
+
+## 4. 本地运行与构建
+
+核心运行和测试只使用 Python、Node.js 标准工具，无需安装第三方依赖。
+
+```bash
+# Python 3.10+ / Node.js 20+
+python scripts/build.py
+python -m http.server 8080 --directory docs
+```
+
+访问 `http://127.0.0.1:8080/`。
+
+### Docker
 
 ```bash
 docker build -t remarket .
 docker run --rm -p 127.0.0.1:8080:8080 remarket
 ```
 
-## 3. 系统结构
+容器提供静态网页和本地 API 服务。若需 GLM，请通过运行环境注入 `ZHIPU_API_KEY`，不要写入镜像或 Dockerfile。
 
-```mermaid
-flowchart TD
-    Q[用户自然语言需求] --> P[结构化解析]
-    P --> F[品类与预算硬约束]
-    K[模拟商品库 / 已有风险描述] --> F
-    F --> R[五维规则评分 或 本地 GLM]
-    R --> V[校验 ID、预算、分数]
-    V --> O[排序 / 推荐理由 / 风险 / 详情]
-    O --> E[三模式记录与 CSV 导出]
-    E --> Q
-    D[私有原始 CSV] --> C[可复现清洗与抽样]
-    C --> T[可选 LLM 风险标签与原文证据校验]
+## 5. 数据清洗与风险标注
+
+原始 CSV 不随公开仓库发布。请先确认数据集许可、币种和商品文本再分发权限；脚本不会擅自换算货币。默认输出写入已被 `.gitignore` 排除的 `data/private/`。
+
+```bash
+# 清洗、按固定随机种子抽样，输出 cleaned-sample.json 和 cleaning-stats.json
+python scripts/prepare_data.py /path/to/train2.csv --encoding latin1 --sample-size 10000 --seed 42
+
+# 使用自己的智谱 Key 离线抽取 features / risks；证据必须是原文子串
+python scripts/tag_risks.py data/private/cleaned-sample.json data/private/risk-tags.jsonl --limit 20 --resume
 ```
 
-独立离线预处理脚本与在线演示隔离，避免原始英文商品的未核实币种被当成人民币。原项目的四阶段 Prompt 模板保留于 `docs/original-prompts/`。原 PPT 中提出 Chroma 与 all-MiniLM-L6-v2 双库语义召回；本发布版本未集成该向量检索，不将其列为已上线功能。
+清洗脚本支持常见列名别名，也可通过 `--name-col`、`--price-col`、`--category-col` 等参数指定实际列名。默认规则：按名称、价格、成色去重；剔除名称、价格、类别缺失；过滤价格 `<=0` 或超过 100,000；文本去除首尾空格；成色编码 1–5 映射为全新、几乎全新、良好、一般、较差。
 
-规则版使用五个维度（预算、成色、品类、偏好、风险），默认权重 20%、15%、10%、30%、25%。风险敏感度高时风险权重上升至 35%、偏好降至 20%；低时分别为 15%、40%。评分公式和规则在 `web/engine.js` 中公开，详情页显示每项分数和权重。具体风险来自模拟样本而非自动验机，未匹配文本不代表不存在风险。当前支持手机、笔记本、平板、耳机、相机的关键词解析，只有前两类有样本；其它自然语言表达和隐含需求可能无法正确识别。严格预算约束比原方案 1.2 倍宽筛更适合直接展示，但与原实验口径不同。
+### 可选 Chroma 语义检索
 
-## 4. 目录
+如持有获准使用的清洗后商品库，可在本机安装可选依赖并构建双集合向量库：
+
+```bash
+pip install -r requirements-rag.txt
+python scripts/build_vector_db.py --goods data/private/cleaned-sample.json --requirements data/demo-queries.json --persist-dir data/private/chroma
+```
+
+默认嵌入模型为 `sentence-transformers/all-MiniLM-L6-v2`；集合为 `goods_kb` 与 `user_req_kb`。本地服务配置 `CHROMA_PERSIST_DIR=data/private/chroma` 后会尝试从 `goods_kb` 召回候选；若本地向量库或依赖不可用，会回退到商品目录。`user_req_kb` 目前用于相似需求检索扩展，不参与当前在线评分。
+
+## 6. 目录结构
 
 ```text
 remarket/
-├── api/server.py              # 可选 GLM 服务端接口
-├── data/                      # 20 个模拟商品、40 条模拟需求
-├── docs/                      # 可部署的单文件网站、项目原 Prompt、数据审计
-├── scripts/prepare_data.py     # 原始数据清洗和固定种子抽样
-├── scripts/tag_risks.py        # 可选私有数据风险标注与逐字证据校验
-├── scripts/build.py            # 生成可部署的 HTML
-├── web/                       # HTML 模板、CSS、推荐引擎与交互
-├── tests/                     # JS/Python 单元测试
-├── .github/workflows/ci.yml    # 自动测试与构建一致性检查
-├── Dockerfile                 # 静态容器部署
+├── .github/workflows/ci.yml   # Python / Node 测试与构建检查
+├── api/                       # GLM 客户端、Prompt、校验、评分、服务端
+├── data/
+│   ├── demo-products.json     # 20 条公开模拟商品
+│   └── demo-queries.json      # 20 条新编写的模拟测试需求
+├── docs/
+│   ├── index.html             # GitHub Pages 发布入口
+│   ├── assets/                # 构建生成的 CSS、JS 与模拟商品数据
+│   ├── PROJECT_SPEC.md        # 与项目汇报对齐的功能规格
+│   ├── PROMPTS.md             # 四阶段 Prompt 设计说明
+│   ├── EXPERIMENT.md          # 配对对照实验协议
+│   ├── DATA_GOVERNANCE.md     # 数据治理与发布边界
+│   └── source-audit.json      # PPT 汇报统计与公开数据审计
+├── scripts/                   # 数据清洗、风险标注、向量库构建、网页构建
+├── tests/                      # Python / JavaScript 自动化测试
+├── web/                        # HTML 模板、CSS、交互与推荐引擎
+├── Dockerfile
+├── requirements-rag.txt       # 可选 RAG 依赖
 └── README.md
 ```
 
-## 5. 数据治理与复现
+## 7. 实验设计与数据边界
 
-原 PPT 报告：原始记录 148,253、去重 147,028、清洗 146,283、抽样 10,000；本次原始包中实际全量 JSON 有 10,002 条，带标签全量文件只有 215 条，抽样 JSON 1,000 条。不能将这些不同口径混称为已完成万条风险标注。新清洗脚本按更严格的空值/文本处理规则重跑后的实际统计见 `docs/source-audit.json`。原始数据许可、币种和商品描述转载权未确认，原始 CSV、原商品库、媒体素材、实验输出与真实密钥不进入公开仓库。40 条需求为原项目模拟需求，并不是用户访谈。
+`data/demo-queries.json` 提供 20 条新编写的模拟测试需求，覆盖需求表达、预算约束、核心偏好、成色与风险、信息完整度五类场景。可按同一需求分别运行 A/B/C，计划形成 20 × 3 = 60 条模式记录。页面支持手动计时、记录 Top-6 ID 与风险输出、导出 CSV。
 
-持有原始 `train2.csv` 的项目成员可运行：
+页面计时仅记录用户点击开始到记录的时间；它不自动等同于真实受试者的决策时间。当前仓库没有人工标注金标准、真实受试者实验原始数据或可复核的统计结论，因此不报告命中率、风险召回率或效率提升百分比。具体口径见 [`docs/EXPERIMENT.md`](docs/EXPERIMENT.md)。
 
-```bash
-python scripts/prepare_data.py /path/to/train2.csv --encoding latin1
-# 仅本机运行，需要自己的密钥，默认每次处理 20 条，支持断点
-python scripts/tag_risks.py data/private/kb.json data/private/annotations.jsonl --limit 20
-```
+### 数据来源说明
 
-离线标注检查 evidence 是否为描述原文子串，但不保证语义判定正确。禁止将私人数据与 API Key 提交 Git。**原始 ZIP 包含真实 `.env` 文件，原密钥应在服务方控制台撤销并重新生成。** 示例 `.env.example` 仅为变量说明，运行时从环境变量读取。
+项目汇报 PPT 报告原始记录 148,253 条、去重后 147,028 条、清洗后 146,283 条、抽样 10,000 条。原始 CSV 与万条商品库未纳入本公开仓库；因此这些数字是 PPT 汇报口径，尚未由当前公开仓库对同一份源数据重新复现。当前公开演示仅包含 20 条模拟商品和 20 条新编写的模拟需求，不能将其称为万条知识库或原项目的完整 40 条需求集。
 
-## 6. 实验与测试
-
-参见 [实验协议](docs/EXPERIMENT.md)。页面可逐次记录 A/B/C 的 Top-6 ID、风险输出、筛选条件、引擎和页面交互耗时并导出 CSV；无真实人工标注的情况下不报告命中率和认知效率增益。
+## 8. 测试
 
 ```bash
+python -m unittest discover -s tests -v
 node --test tests/engine.test.js
-python -m unittest discover -s tests
 python scripts/build.py
 ```
 
-本地验证：JavaScript 与 Python 单元测试、模拟模型响应（无效 ID、超预算、重复及无效分数）、浏览器端模式切换、分页、筛选、详情、CSV 导出、空结果及移动端布局。未调用真实 GLM 接口，未验证真实用户实验，未验证公网部署。CI 已配置但需上传 GitHub 后运行。
+GitHub Actions 会在 push / pull request 时执行 Python 测试、JavaScript 测试和静态网页构建一致性检查。真实 GLM API 联调和完整用户实验不属于自动化测试范围。
 
-## 7. 发布 GitHub Pages
+## 9. 安全与开源说明
 
-1. 在自己的 GitHub 新建一个名为 `remarket` 的 Public 仓库（建议空仓库）。
-2. 将项目根目录全部文件提交至 `main`，包含隐藏目录 `.github` 和 `.gitignore`。
-3. 仓库 Settings → Pages → Build and deployment，选择 **Deploy from a branch**，分支 `main`、目录 `/docs`，Save。
-4. 在 Pages 页面查看实际部署地址和部署状态；常规项目地址为 `https://<你的GitHub用户名>.github.io/remarket/`，仅成功部署后有效。
-
-有 Git 环境时也可在解压后的项目根目录使用：
-
-```bash
-git init -b main
-git add .
-git commit -m "Release RE:MARKET v1.0"
-git remote add origin https://github.com/<你的GitHub用户名>/remarket.git
-git push -u origin main
-```
-
-正式公开前应由原项目团队确认署名、代码及模拟数据的发布权限。当前未擅自授予开源许可；确认后可补充 LICENSE。
+- 不要提交 `.env`、API Key、原始 CSV、私有商品库、向量库、未匿名化实验记录。
+- 若真实密钥曾进入旧压缩包、聊天记录或 Git 历史，应立即在服务商控制台撤销并重新生成。
+- 模型输出的风险证据必须是原文子串；即便通过字符串校验，也不等于专业验机或事实认证。
+- 本仓库暂不附加开源许可证。公开前请由 D-4 项目组确认代码、素材、模拟数据和团队署名的发布授权；在授权明确前，不应将其描述为已获 OSI 许可的开源项目。
