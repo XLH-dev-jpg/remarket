@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.0 — 2026-12-15
+
+- Add local CSV import and browser-local experiment analysis for A/B/C records.
+- Add descriptive timing statistics, strict paired-case eligibility checks, pairwise time deltas and Top-6 Jaccard overlap.
+- Add an optional human-annotation template for Top-6 hit, known-risk recall and requirement-field accuracy; do not infer gold labels.
+- Add downloadable summary CSV and Markdown report with explicit methodological caveats.
+- Extend CI to test the analysis module and generated Pages assets.
+
+
 ## 1.2.0 — 2026-12-15
 
 - Add a fixed 20-case A/B/C experiment workbench with browser-local persistence, progress matrix, overwrite protection and CSV export.

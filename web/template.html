@@ -6,7 +6,7 @@
   <meta name="description" content="RE:MARKET 二手商品消费者认知决策辅助系统">
   <meta name="theme-color" content="#146d5c">
   <title>RE:MARKET · 二手购物决策助手</title>
-  <link rel="stylesheet" href="./assets/style.css">
+  <link rel="stylesheet" href="./assets/style.css?v=20261215-3">
 </head>
 <body>
 <header><div class="nav"><div class="logo">RE:<b>MARKET</b> <span class="small">/ D-4</span></div><span class="badge" id="connection">公开演示 · 无密钥</span></div></header>
@@ -84,13 +84,37 @@
     <div id="experimentStats" class="experiment-stats" aria-live="polite"></div>
     <div id="experimentTable"></div>
   </section>
-  <footer>RE:MARKET · Research prototype / v1.2 · 模拟数据与实验记录仅用于教学演示</footer>
+  <section class="analysis-panel" aria-labelledby="analysisTitle">
+    <div class="headrow">
+      <div><h2 id="analysisTitle">05 / 实验数据分析</h2><p class="small">导入实验 CSV 或读取当前浏览器记录；所有解析、统计和报告生成均在本地完成。</p></div>
+      <span class="badge">v1.3 · local analysis</span>
+    </div>
+    <div class="analysis-toolbar">
+      <label for="analysisFile">导入实验记录 CSV</label>
+      <input id="analysisFile" type="file" accept=".csv,text/csv">
+      <button class="secondary" id="analysisCurrent" type="button">读取当前浏览器记录</button>
+    </div>
+    <p class="small">支持 v1.2 导出的 CSV。若要计算命中率、风险召回率或解析准确率，请下载人工标注模板，补充金标准标注后重新导入；系统不会从推荐结果自行推断这些指标。</p>
+    <p id="analysisStatus" class="analysis-status" role="status">正在读取当前浏览器记录…</p>
+    <div id="analysisWarnings" class="analysis-warnings" aria-live="polite"></div>
+    <div id="analysisOverview" class="analysis-overview"></div>
+    <div id="analysisCharts" class="analysis-charts"></div>
+    <div id="analysisResults" class="analysis-results"></div>
+    <div id="analysisActions" class="analysis-actions" hidden>
+      <button class="secondary" id="analysisTemplate" type="button">下载人工标注模板 CSV</button>
+      <button class="secondary" id="analysisSummaryCsv" type="button">下载统计汇总 CSV</button>
+      <button class="secondary" id="analysisReport" type="button">下载 Markdown 分析报告</button>
+    </div>
+    <p class="small analysis-footnote">标注列：top6_hit（0/1）、gold_risk_count、matched_risk_count、parse_fields_correct、parse_fields_total。风险召回率按“人工确认正确识别的风险数 ÷ 人工标注已知风险总数”计算。task_seconds 仅为页面操作时长。分析结果不自动代表统计显著或因果效果。</p>
+  </section>
+  <footer>RE:MARKET · Research prototype / v1.3 · 模拟数据与实验记录仅用于教学演示</footer>
 </main>
 <dialog id="detail"><button class="close" id="close">关闭</button><div id="detailContent"></div></dialog>
-<script defer src="./assets/engine.js"></script>
-<script defer src="./assets/products.js"></script>
-<script defer src="./assets/queries.js"></script>
-<script defer src="./assets/app.js"></script>
-<script defer src="./assets/experiment.js"></script>
+<script defer src="./assets/engine.js?v=20261215-3"></script>
+<script defer src="./assets/products.js?v=20261215-3"></script>
+<script defer src="./assets/queries.js?v=20261215-3"></script>
+<script defer src="./assets/app.js?v=20261215-3"></script>
+<script defer src="./assets/experiment.js?v=20261215-3"></script>
+<script defer src="./assets/analysis.js?v=20261215-3"></script>
 </body>
 </html>
