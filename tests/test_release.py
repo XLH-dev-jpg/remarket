@@ -45,7 +45,7 @@ class ReleaseIntegrityTests(unittest.TestCase):
         self.assertGreater(len(parser.assets), 0)
         for asset in parser.assets:
             self.assertTrue(asset.startswith("./assets/"), asset)
-            path = ROOT / "docs" / asset.removeprefix("./")
+            path = ROOT / "docs" / asset.split("?", 1)[0].removeprefix("./")
             self.assertTrue(path.is_file(), f"missing built asset: {asset}")
 
     def test_browser_sources_match_published_assets(self):

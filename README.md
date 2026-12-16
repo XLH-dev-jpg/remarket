@@ -33,10 +33,6 @@
 
 ---
 
-> **买二手，不靠猜。** 将自然语言购物需求转化为结构化条件，并把商品匹配依据、已知风险与原文证据放在同一决策界面中。
-
-[在线 Demo](https://xlh-dev-jpg.github.io/remarket/) · [GitHub 仓库](https://github.com/XLH-dev-jpg/remarket) · [项目规格](docs/PROJECT_SPEC.md) · [实验协议](docs/EXPERIMENT.md)
-
 ## 1. 项目简介
 
 RE:MARKET 面向二手交易中的信息不对称问题，围绕“需求解析—商品特征与风险挖掘—多因素评分排序—可解释生成”构建消费者决策辅助研究原型。系统不是电商平台，不提供真实下单、实物鉴定、市场报价或真实卖家信息。
