@@ -178,7 +178,7 @@ remarket/
 │   ├── USER_GUIDE.md          # 购物助手与研究工作台操作指南
 │   ├── DEPLOYMENT.md          # 本地 / Docker / Pages 部署
 │   ├── RELEASE_CHECKLIST.md  # 发布验收清单
-│   └── RELEASE_NOTES_v2.0.0.md # 2.0.0 交付说明
+│   ├── RELEASE_NOTES_v2.0.0.md # 2.0.0 交付说明
 │   └── source-audit.json      # PPT 汇报统计与公开数据审计
 ├── scripts/                   # 数据清洗、风险标注、向量库构建、网页构建
 ├── tests/                      # Python / JavaScript 自动化测试
