@@ -14,6 +14,14 @@
   }[char]));
   let records = [];
   let startedAt = null;
+  let timerKey = null;
+  const participant = () => $('participantId').value.trim().toUpperCase();
+  const validParticipant = () => ReMarketGold.validParticipant(participant());
+  const taskKey = state => JSON.stringify([participant(), currentCase().case_id, state.query, state.mode, state.engine, state.catalog_version, state.currency]);
+  function updateParticipantOrder() {
+    const order=ReMarketGold.suggestedOrder(participant(), $('caseSelect').value);
+    $('participantOrder').textContent=!validParticipant()?'编号格式错误：请使用 P001 等匿名编号。':order.length?'建议模式顺序：'+order.map(m=>MODES.find(x=>x.key===m).label.split(' · ')[0]).join(' → ')+'（轮换分配，非随机抽签）':'未编号或自定义需求：可自由选择模式。';
+  }
 
   function readRecords() {
     try {
@@ -26,7 +34,7 @@
 
   function saveRecords() {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(records.slice(-1000)));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
       return true;
     } catch (_) {
       $('feedback').textContent = '浏览器存储失败：请检查隐私模式或本地存储空间。当前页面记录尚未可靠保存。';
@@ -66,9 +74,10 @@
 
   function renderSummary() {
     const fixedIds = new Set(QUERIES.map(item => item.id));
+    const participantRows = records.filter(row => (row.participant_id || '') === participant());
     $('count').textContent = String(records.length);
     $('experimentStats').innerHTML = MODES.map(mode => {
-      const rows = records.filter(row => row.mode === mode.key && fixedIds.has(row.case_id));
+      const rows = participantRows.filter(row => row.mode === mode.key && fixedIds.has(row.case_id));
       const completed = new Set(rows.map(row => row.case_id)).size;
       const times = rows.filter(row => row.task_seconds !== '' && row.task_seconds != null).map(row => Number(row.task_seconds)).filter(value => Number.isFinite(value) && value >= 0);
       const average = times.length ? (times.reduce((sum, value) => sum + value, 0) / times.length).toFixed(1) + ' 秒' : '暂无计时';
@@ -77,7 +86,7 @@
 
     const rows = QUERIES.map(item => {
       const cells = MODES.map(mode => {
-        const record = records.find(row => row.case_id === item.id && row.mode === mode.key);
+        const record = participantRows.find(row => row.case_id === item.id && row.mode === mode.key);
         if (!record) return '<td><span class="pending">待完成</span></td>';
         const time = record.task_seconds === '' || record.task_seconds == null ? '未计时' : Number(record.task_seconds).toFixed(1) + ' 秒';
         return '<td><span class="done">已记录</span><small>' + esc(time) + '</small></td>';
@@ -89,18 +98,23 @@
 
   function recordCurrentMode() {
     const state = window.REMARKET_GET_STATE ? window.REMARKET_GET_STATE() : null;
-    if (!state || !state.query) {
-      $('feedback').textContent = '请先输入或载入一条购物需求。';
+    if (!state || !state.query || !state.ready || !validParticipant()) {
+      $('feedback').textContent = '请确认匿名编号有效，并先对当前需求成功执行解析或推荐。';
       return;
     }
     const item = currentCase();
-    const duplicate = records.findIndex(row => row.case_id === item.case_id && row.mode === state.mode);
+    const duplicate = records.findIndex(row => (row.participant_id || '') === participant() && row.case_id === item.case_id && row.mode === state.mode);
     if (duplicate >= 0 && !window.confirm(item.case_id + ' 的 ' + state.mode + ' 模式已有记录，是否覆盖？')) return;
 
+    if (startedAt !== null && timerKey !== taskKey(state)) {
+      startedAt = null; timerKey = null;
+      $('feedback').textContent = '任务、参与者或模式已改变，请重新计时后记录。'; return;
+    }
     const elapsed = startedAt === null ? '' : Number(((performance.now() - startedAt) / 1000).toFixed(2));
     const products = Array.isArray(state.results) ? state.results.slice(0, 6) : [];
     const row = {
       timestamp: new Date().toISOString(),
+      participant_id: participant(),
       case_id: item.case_id,
       scenario: item.scenario,
       query: item.query,
@@ -111,7 +125,8 @@
       filters: JSON.stringify(state.filters || {}),
       top6_ids: products.map(product => product.id).join('|'),
       top6_risk_output: state.mode === 'assisted' ? products.map(product => product.risk_warning || product.risk || '').join('|') : '',
-      task_seconds: elapsed
+      task_seconds: elapsed,
+      requirement_json: state.requirement ? JSON.stringify(state.requirement) : ''
     };
     if (duplicate >= 0) records.splice(duplicate, 1);
     records.push(row);
@@ -127,7 +142,7 @@
       $('feedback').textContent = '当前没有可导出的实验记录。';
       return;
     }
-    const keys = ['timestamp', 'case_id', 'scenario', 'query', 'mode', 'engine', 'catalog_version', 'currency', 'filters', 'top6_ids', 'top6_risk_output', 'task_seconds'];
+    const keys = ['timestamp', 'participant_id', 'case_id', 'scenario', 'query', 'mode', 'engine', 'catalog_version', 'currency', 'filters', 'top6_ids', 'top6_risk_output', 'task_seconds', 'requirement_json'];
     const quote = value => {
       const safe = String(value ?? '').replace(/^[=+\-@\t\r]/, char => "'" + char).replace(/"/g, '""');
       return '"' + safe + '"';
@@ -136,33 +151,44 @@
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
     const anchor = document.createElement('a');
     anchor.href = url;
-    anchor.download = 'remarket-experiment-records-v1.2.csv';
+    anchor.download = 'remarket-experiment-records-v1.4.csv';
     anchor.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   function init() {
     records = readRecords();
+    try {$('participantId').value=localStorage.getItem('remarket.participant.v1.4')||'';}catch(_){}
+    $('participantId').addEventListener('change',()=>{
+      $('participantId').value=participant();
+      if(startedAt!==null)timerKey='changed';
+      if(validParticipant())try{localStorage.setItem('remarket.participant.v1.4',participant());}catch(_){}
+      updateParticipantOrder();renderSummary();
+    });
     $('caseSelect').innerHTML = '<option value="">自定义需求</option>' + QUERIES.map(item =>
       '<option value="' + esc(item.id) + '">' + esc(item.id + ' · ' + item.scenario + ' · ' + item.query.slice(0, 26)) + '</option>'
     ).join('');
 
     $('caseSelect').addEventListener('change', () => {
+      if(startedAt!==null)timerKey='changed';
       const selected = QUERIES.find(item => item.id === $('caseSelect').value);
       if (selected && window.REMARKET_LOAD_QUERY) window.REMARKET_LOAD_QUERY(selected.query);
-      updateCaseNote();
+      updateCaseNote(); updateParticipantOrder();
     });
     $('query').addEventListener('input', () => {
+      if(startedAt!==null)timerKey='changed';
       const selected = QUERIES.find(item => item.id === $('caseSelect').value);
       if (selected && selected.query !== $('query').value.trim()) $('caseSelect').value = '';
-      updateCaseNote();
+      updateCaseNote(); updateParticipantOrder();
     });
+    document.querySelectorAll('[data-mode], [data-q], #analyze, #llm').forEach(button=>button.addEventListener('click',()=>{if(startedAt!==null)timerKey='changed';}));
     $('startTimer').onclick = () => {
-      if (!$('query').value.trim()) {
-        $('feedback').textContent = '请先输入或载入一条购物需求。';
+      const state=window.REMARKET_GET_STATE();
+      if (!state.ready || !validParticipant()) {
+        $('feedback').textContent = '请确认编号有效，并先成功解析当前购物需求。';
         return;
       }
-      startedAt = performance.now();
+      startedAt = performance.now(); timerKey=taskKey(state);
       $('feedback').textContent = '计时已开始。完成当前模式判断后，点击“记录当前模式”。';
     };
     $('record').onclick = recordCurrentMode;
@@ -176,7 +202,7 @@
       $('feedback').textContent = '实验记录已从当前浏览器清空。';
     };
     $('export').onclick = exportCsv;
-    updateCaseNote();
+    updateCaseNote(); updateParticipantOrder();
     renderSummary();
   }
 

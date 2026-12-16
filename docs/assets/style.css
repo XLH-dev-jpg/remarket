@@ -119,3 +119,6 @@ a{color:var(--green)}
   .analysis-toolbar button,.analysis-actions button { width:100%; }
   .analysis-actions { flex-direction:column; }
 }
+
+/* v1.4 manual annotation */
+.gold-panel h3{font-size:16px;margin:22px 0 8px}.gold-panel select{max-width:100%;min-width:110px}.gold-panel td{white-space:normal;vertical-align:top;min-width:110px;max-width:330px;overflow-wrap:anywhere}.gold-panel td small{display:block;color:var(--muted);margin-top:5px}.gold-panel textarea{min-width:220px;min-height:80px;font-size:12px}.gold-panel input[type=number]{width:90px;margin:3px 0}.gold-panel input[type=checkbox]{width:auto}.gold-panel pre{white-space:pre-wrap;font-size:11px;max-width:300px}.gold-panel .analysis-table-wrap{max-height:440px;overflow:auto}.gold-panel th{position:sticky;top:0;z-index:1}.gold-panel button{font-size:13px}#participantId{width:100%}

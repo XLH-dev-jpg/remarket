@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.4.0 — 2026-12-16
+
+- Add a human annotation workbench for fixed-case product suitability, exact-source risk evidence and record-level review.
+- Generate annotated CSV only from eligible public-catalog records and explicit human judgments; export annotation draft JSON for audit.
+- Add anonymous participant IDs, deterministic six-order rotation suggestions, participant-specific progress and parsing snapshots.
+- Prevent stale recommendation records and invalidate timing after mode/query/participant changes; preserve existing browser records.
+- Extend automated coverage for annotation validation and analysis CSV round trips.
+
+
 ## 1.3.0 — 2026-12-15
 
 - Add local CSV import and browser-local experiment analysis for A/B/C records.

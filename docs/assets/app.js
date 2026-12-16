@@ -17,7 +17,8 @@ const currencyError = query => {
 
 let mode = 'assisted';
 let requirement = ReMarket.parse($('query').value);
-let submittedQuery = $('query').value;
+let submittedQuery = $('query').value.trim();
+let analysisValid = true;
 let page = 0;
 let results = [];
 let modelResults = null;
@@ -132,6 +133,7 @@ function render() {
 }
 
 function analyze() {
+  analysisValid = false;
   const query = $('query').value.trim();
   activeCurrency = CATALOG_CURRENCY;
   if (!query) {
@@ -143,6 +145,7 @@ function analyze() {
   $('error').textContent = '';
   submittedQuery = query;
   requirement = ReMarket.parse(query);
+  analysisValid = true;
   modelResults = null;
   modelCurrency = null;
   modelCatalogVersion = null;
@@ -199,6 +202,7 @@ $('llm').onclick = async () => {
   const query = $('query').value.trim();
   if (!query) { $('error').textContent = '请先输入购物需求。'; return; }
   busy = true;
+  analysisValid = false;
   $('llm').disabled = true;
   $('analyze').disabled = true;
   $('error').textContent = '正在调用本地 GLM 服务…';
@@ -210,6 +214,7 @@ $('llm').onclick = async () => {
     if (!response.ok) throw new Error(payload.error || '模型调用失败');
     submittedQuery = query;
     requirement = payload.requirement;
+    analysisValid = true;
     modelResults = payload.products || [];
     modelCurrency = String(payload.currency || CATALOG_CURRENCY).toUpperCase();
     modelCatalogVersion = payload.catalog_version || 'local-catalog-v1.2';
@@ -231,7 +236,9 @@ $('llm').onclick = async () => {
 window.REMARKET_ANALYZE = analyze;
 window.REMARKET_LOAD_QUERY = query => { $('query').value = query; analyze(); };
 window.REMARKET_GET_STATE = () => ({
-  query: $('query').value.trim(), mode,
+  query: submittedQuery, mode,
+  ready: analysisValid && !busy && $('query').value.trim() === submittedQuery,
+  requirement: mode === 'assisted' ? JSON.parse(JSON.stringify(requirement)) : null,
   engine: mode === 'assisted' ? (modelResults !== null ? 'glm' : 'rule') : 'none',
   results: Array.isArray(results) ? results.slice() : [],
   filters: mode === 'traditional' ? currentFilters() : {},

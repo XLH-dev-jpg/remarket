@@ -6,7 +6,7 @@
   <meta name="description" content="RE:MARKET 二手商品消费者认知决策辅助系统">
   <meta name="theme-color" content="#146d5c">
   <title>RE:MARKET · 二手购物决策助手</title>
-  <link rel="stylesheet" href="./assets/style.css?v=20261215-3">
+  <link rel="stylesheet" href="./assets/style.css?v=20261216-4">
 </head>
 <body>
 <header><div class="nav"><div class="logo">RE:<b>MARKET</b> <span class="small">/ D-4</span></div><span class="badge" id="connection">公开演示 · 无密钥</span></div></header>
@@ -40,6 +40,9 @@
       <div class="sep"></div>
       <h2>03 / 对照实验记录</h2>
       <p class="small">选择固定用例后，在同一需求下分别运行 A/B/C。记录保存在当前浏览器，可跨刷新恢复并导出 CSV。</p>
+      <label for="participantId">匿名参与者编号（可选，P001–P999999）</label>
+      <input id="participantId" maxlength="7" placeholder="P001">
+      <p id="participantOrder" class="small" aria-live="polite">未编号记录属于单人匿名演示。</p>
       <label for="caseSelect">固定测试用例（20 条）</label>
       <select id="caseSelect"><option value="">自定义需求</option></select>
       <p class="small" id="caseNote">选择 Q01–Q20 自动载入对应需求；编辑需求后将按自定义用例记录。若本地 GLM 使用私有商品库，A/B 仍使用公开模拟商品池，不能将两者当作同商品池的配对实验。</p>
@@ -78,7 +81,7 @@
   </div>
   <section class="experiment-panel" aria-labelledby="experimentTitle">
     <div class="headrow">
-      <div><h2 id="experimentTitle">04 / A-B-C 实验工作台</h2><p class="small">按固定用例查看三种模式的完成情况。计时是页面操作时长，不等同于规范受试者决策时长。</p></div>
+      <div><h2 id="experimentTitle">04 / A-B-C 实验工作台</h2><p class="small">按当前匿名参与者编号查看固定用例的三种模式完成情况；导出包含当前浏览器全部参与者。计时是页面操作时长，不等同于规范受试者决策时长。</p></div>
       <span class="badge">20 cases · local only</span>
     </div>
     <div id="experimentStats" class="experiment-stats" aria-live="polite"></div>
@@ -107,14 +110,30 @@
     </div>
     <p class="small analysis-footnote">标注列：top6_hit（0/1）、gold_risk_count、matched_risk_count、parse_fields_correct、parse_fields_total。风险召回率按“人工确认正确识别的风险数 ÷ 人工标注已知风险总数”计算。task_seconds 仅为页面操作时长。分析结果不自动代表统计显著或因果效果。</p>
   </section>
-  <footer>RE:MARKET · Research prototype / v1.3 · 模拟数据与实验记录仅用于教学演示</footer>
+  <section class="analysis-panel gold-panel" aria-labelledby="goldTitle">
+    <div class="headrow"><div><h2 id="goldTitle">06 / 人工金标准标注工作台</h2><p class="small">仅针对公开模拟商品池；请独立依据原始商品信息判定，不参考系统评分。所有标注为人工草稿，需复核。</p></div><span class="badge">v1.4 · human review</span></div>
+    <h3>① 商品适配判定</h3>
+    <label for="goldCase">固定需求</label> <select id="goldCase"></select>
+    <p id="goldQuery" class="notice"></p><p id="goldProgress" class="small"></p>
+    <p class="small">根据原始需求及商品的品类、预算、偏好、成色与风险逐件判定；未确定时保留待标注。每条需求的全部商品完成判定后，才生成 Top-6 命中标签。</p>
+    <div class="analysis-table-wrap"><table><thead><tr><th>商品信息</th><th>描述</th><th>风险原文</th><th>人工适配判定</th></tr></thead><tbody id="goldFit"></tbody></table></div>
+    <h3>② 已知风险证据</h3><p class="small">每件商品独立标注已知风险，一项一行，须逐字复制原文连续子串；同一风险不要重复或拆成重叠片段。审核后勾选；无风险条目时可留空并勾选。编辑证据会取消审核。</p>
+    <div class="analysis-table-wrap"><table><thead><tr><th>商品</th><th>风险原文</th><th>逐项证据</th><th>审核状态</th></tr></thead><tbody id="goldRisk"></tbody></table></div>
+    <h3>③ 实验记录复核</h3><p class="small">检查推荐记录与人工证据，填写正确识别的风险数量。风险证据发生变更后，对应记录的风险匹配数量需要重新复核。C 模式有解析快照时，可填写正确字段数与应抽取字段数（最多五个）。没有证据的记录留空，不能用 0 代替缺失。</p>
+    <button id="goldRefresh" type="button">刷新实验记录</button>
+    <div class="analysis-table-wrap"><table><thead><tr><th>记录</th><th>Top-6 与风险输出</th><th>命中</th><th>已知风险数</th><th>正确识别风险数</th><th>解析字段复核</th></tr></thead><tbody id="goldReview"></tbody></table></div>
+    <div class="analysis-actions"><button id="goldExport" type="button">导出人工复核 CSV（可导入 05）</button><button id="goldBackup" type="button">备份人工标注 JSON</button></div>
+    <p id="goldStatus" class="analysis-status" role="status">尚未进行人工标注。</p>
+  </section>
+  <footer>RE:MARKET · Research prototype / v1.4 · 模拟数据与实验记录仅用于教学演示</footer>
 </main>
 <dialog id="detail"><button class="close" id="close">关闭</button><div id="detailContent"></div></dialog>
-<script defer src="./assets/engine.js?v=20261215-3"></script>
-<script defer src="./assets/products.js?v=20261215-3"></script>
-<script defer src="./assets/queries.js?v=20261215-3"></script>
-<script defer src="./assets/app.js?v=20261215-3"></script>
-<script defer src="./assets/experiment.js?v=20261215-3"></script>
-<script defer src="./assets/analysis.js?v=20261215-3"></script>
+<script defer src="./assets/engine.js?v=20261216-4"></script>
+<script defer src="./assets/products.js?v=20261216-4"></script>
+<script defer src="./assets/queries.js?v=20261216-4"></script>
+<script defer src="./assets/app.js?v=20261216-4"></script>
+<script defer src="./assets/gold.js?v=20261216-4"></script>
+<script defer src="./assets/experiment.js?v=20261216-4"></script>
+<script defer src="./assets/analysis.js?v=20261216-4"></script>
 </body>
 </html>
