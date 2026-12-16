@@ -3,16 +3,25 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "web"
 ASSETS = ROOT / "docs" / "assets"
+VERSION_FILE = ROOT / "VERSION"
 
 
 def main() -> None:
+    version = VERSION_FILE.read_text(encoding="utf-8").strip()
+    if not re.fullmatch(r"\d+\.\d+\.\d+", version):
+        raise SystemExit("Build failed: VERSION must use MAJOR.MINOR.PATCH")
+
     html = (WEB / "template.html").read_text(encoding="utf-8")
+    html = html.replace("__APP_VERSION__", version)
+    if "__APP_VERSION__" in html:
+        raise SystemExit("Build failed: unresolved application version marker")
     if "/*" in html:
         raise SystemExit("Build failed: unresolved template marker")
     if "<title>RE:MARKET" not in html or 'id="cards"' not in html:

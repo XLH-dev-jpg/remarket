@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.0.0 — 2026-12-16
+
+- Consolidate the project into a documented, versioned delivery with a single VERSION source.
+- Add architecture, user, deployment and release-readiness documentation.
+- Add HTTP server and static release integrity tests; extend CI with Python compile checks.
+- Clarify public demo boundaries, local GLM setup, data governance and licensing status.
+
+
 ## 1.7.0 — 2026-12-16
 
 - Add persistent light, dark and system appearance settings.

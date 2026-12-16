@@ -1,4 +1,37 @@
-# RE:MARKET · 二手商品消费者认知决策辅助系统
+<div align="center">
+
+# RE:MARKET
+
+**好选择。有依据。**
+
+二手商品消费者认知决策辅助研究原型
+
+[在线体验](https://xlh-dev-jpg.github.io/remarket/) · [快速开始](docs/USER_GUIDE.md) · [系统架构](docs/ARCHITECTURE.md) · [部署指南](docs/DEPLOYMENT.md)
+
+![CI](https://github.com/XLH-dev-jpg/remarket/actions/workflows/ci.yml/badge.svg)
+![Version](https://img.shields.io/badge/version-2.0.0-0071e3)
+![Demo](https://img.shields.io/badge/demo-GitHub%20Pages-success)
+![License](https://img.shields.io/badge/license-not%20specified-lightgrey)
+
+</div>
+
+> **v2.0.0 项目交付版。** 将自然语言需求解析、二手商品匹配与风险解释、消费者决策交互、A/B/C 实验、人工标注和探索性统计分析整合为一个可公开浏览、可本地运行、可自动测试的研究原型。
+
+## 快速导航
+
+- [项目简介与核心能力](#1-项目简介)
+- [公开 Demo 与本地 GLM 模式](#3-公开-demo-与本地-glm-模式)
+- [本地运行与构建](#4-本地运行与构建)
+- [实验设计与数据边界](#7-实验设计与数据边界)
+- [用户操作指南](docs/USER_GUIDE.md)
+- [系统架构](docs/ARCHITECTURE.md)
+- [部署说明](docs/DEPLOYMENT.md)
+- [统计方法](docs/STATISTICS.md)
+- [数据治理](docs/DATA_GOVERNANCE.md)
+- [发布验收清单](docs/RELEASE_CHECKLIST.md)
+- [更新日志](CHANGELOG.md)
+
+---
 
 > **买二手，不靠猜。** 将自然语言购物需求转化为结构化条件，并把商品匹配依据、已知风险与原文证据放在同一决策界面中。
 
@@ -145,13 +178,21 @@ remarket/
 │   ├── PROMPTS.md             # 四阶段 Prompt 设计说明
 │   ├── EXPERIMENT.md          # 配对对照实验协议
 │   ├── DATA_GOVERNANCE.md     # 数据治理与发布边界
+│   ├── ARCHITECTURE.md        # 系统架构与数据流
+│   ├── USER_GUIDE.md          # 购物助手与研究工作台操作指南
+│   ├── DEPLOYMENT.md          # 本地 / Docker / Pages 部署
+│   ├── RELEASE_CHECKLIST.md  # 发布验收清单
+│   └── RELEASE_NOTES_v2.0.0.md # 2.0.0 交付说明
 │   └── source-audit.json      # PPT 汇报统计与公开数据审计
 ├── scripts/                   # 数据清洗、风险标注、向量库构建、网页构建
 ├── tests/                      # Python / JavaScript 自动化测试
 ├── web/                        # HTML 模板、CSS、交互与推荐引擎
 ├── Dockerfile
 ├── requirements-rag.txt       # 可选 RAG 依赖
-└── README.md
+├── README.md
+├── VERSION                    # 单一版本号来源
+├── CONTRIBUTING.md            # 贡献流程与数据约定
+└── SECURITY.md                # 安全策略
 ```
 
 ## 7. 实验设计与数据边界
@@ -167,6 +208,7 @@ remarket/
 ## 8. 测试
 
 ```bash
+python -m compileall -q api scripts tests
 python -m unittest discover -s tests -v
 node --test tests/*.test.js
 python scripts/build.py
@@ -206,3 +248,15 @@ GitHub Actions 会在 push / pull request 时执行 Python 测试、JavaScript �
 ### v1.7 视觉与研究工作台细化
 
 新增浅色、深色、跟随系统三种外观选择，浏览器本地记忆主题。优化商品详情弹窗、空状态、首页入场过渡和快捷导航。研究实验室增加当前参与者的固定用例记录进度、完整 A/B/C 组数量与模块跳转入口；完成度仅表示记录覆盖，不表示数据质量或统计可比性。保留键盘焦点、减少动态效果偏好和窄屏适配。推荐、收藏、标注、统计和实验记录的数据口径不变。
+
+
+## 10. v2.0.0 项目交付
+
+v2.0.0 将项目整理为完整的公开演示与本地开发交付结构：
+
+- `VERSION` 作为唯一版本号来源，构建脚本生成带版本标记的 Pages 页面。
+- 新增系统架构、用户指南、部署指南、发布验收清单和正式交付说明。
+- 增加 HTTP 服务基础测试与发布完整性测试，检查状态接口不泄露密钥、错误请求处理、响应安全头、静态资源引用、源文件与发布资产同步及演示数据结构。
+- CI 增加 Python 编译检查，保留 Python / JavaScript 测试与构建产物一致性检查。
+
+**验收边界：** 自动化 CI 不替代真实浏览器视觉验收、智谱 GLM 账户联调、正式受试者实验、数据授权审查或团队署名授权。当前仓库没有附加开源许可证；公开可浏览不代表允许他人自由复制、修改或再发布。详见 [v2.0.0 交付说明](docs/RELEASE_NOTES_v2.0.0.md)。
