@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.7.0 — 2026-12-16
+
+- Add persistent light, dark and system appearance settings.
+- Refine product detail dialog, empty states, brand favicon and lightweight entrance motion.
+- Add shopping shortcuts and a participant-specific research overview with fixed-case coverage and section navigation.
+- Keep experimental algorithms and data definitions unchanged; test theme resolution and progress aggregation.
+
+
 ## 1.6.0 — 2026-12-16
 
 - Introduce product-first silver/graphite UI, responsive cards, category illustrations and distinct shopping/research workspaces.

@@ -94,6 +94,7 @@
       return '<tr><td><b>' + esc(item.id) + '</b><small>' + esc(item.scenario) + '</small></td>' + cells + '</tr>';
     }).join('');
     $('experimentTable').innerHTML = '<div class="table-scroll"><table><thead><tr><th>测试用例</th><th>A · 无 AI</th><th>B · 传统筛选</th><th>C · AI 辅助</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+    document.dispatchEvent(new CustomEvent('remarket:records',{detail:records.slice()}));
   }
 
   function recordCurrentMode() {

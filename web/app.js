@@ -92,7 +92,7 @@ function renderCards() {
       </div>
       <div class="cardfoot"><button data-detail="${esc(product.id)}">查看详情 <span aria-hidden="true">›</span></button>${catalogVersion === 'demo-20-v1.2' && mode === 'assisted' && modelResults === null ? `<button class="save-button shop-only" data-save="${esc(product.id)}" aria-pressed="false">收藏</button>` : ''}</div>
     </article>`;
-  }).join('') || '<div class="empty">没有符合条件的商品。请调整品类或价格区间；系统不会自动混入其他品类。</div>';
+  }).join('') || '<div class="empty"><span class="empty-symbol" aria-hidden="true"></span><h3>暂时没有匹配商品。</h3><p>试着放宽预算或调整品类。系统不会自动混入其他品类。</p></div>';
   document.dispatchEvent(new Event('remarket:render'));
 }
 
@@ -181,8 +181,7 @@ $('cards').onclick = event => {
   const riskItems = Array.isArray(product.risk_items) && product.risk_items.length
     ? `<h3>已校验风险证据</h3>${product.risk_items.map(item => `<p class="risk"><b>${esc(item.severity)}</b> · ${esc(item.description)}<br><small>原文证据：${esc(item.evidence)}</small></p>`).join('')}`
     : '';
-  $('detailContent').innerHTML = `<h2>${esc(product.name)}</h2>
-    <p>${esc(formatPrice(product.price, product.currency || CATALOG_CURRENCY))} · ${esc(product.cond)} · ${esc(product.brand)}</p>
+  $('detailContent').innerHTML = `<div class="detail-hero"><div class="detail-art"><span class="device device-art" aria-hidden="true" data-device="${esc(product.cat)}"><i></i></span></div><div><div class="section-kicker">PRODUCT OVERVIEW · 模拟商品</div><h2 id="detailTitle">${esc(product.name)}</h2><div class="detail-price">${esc(formatPrice(product.price, product.currency || CATALOG_CURRENCY))}</div><p class="meta">${esc(product.cond)} · ${esc(product.brand)}</p></div></div>
     <p><b>模拟描述：</b>${esc(product.description)}</p>${mode === "assisted" ? `<p><b>风险原文（样本记录）：</b>${esc(product.risk || "未提供明确记录")}</p>` : ""}<p><b>数据来源：</b>${esc(product.source || '公开演示模拟数据')}</p>
     ${mode === 'assisted' ? `<p><b>匹配分：</b>${esc(product.score)} / 100 · ${esc(product.grade || '')}</p><div class="reason">${esc(product.reason || '')}</div><div class="risk">${esc(product.risk_warning || product.risk || '当前样本未提供明确风险记录，仍需自行验机。')}</div>${parts}${riskItems}` : ''}
     <p class="small">本项目不支持真实交易或实物鉴定；请独立核实商品描述、维修记录和售后条件。</p>`;
