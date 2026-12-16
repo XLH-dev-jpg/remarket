@@ -32,6 +32,7 @@ jobs:
           node --check web/experiment.js
           node --check web/analysis.js
           node --check web/gold.js
+          node --check web/stats.js
       - name: JavaScript tests
         run: node --test tests/*.test.js
       - name: Build Pages site

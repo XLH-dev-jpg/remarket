@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.5.0 — 2026-12-16
+
+- Add participant-weighted paired timing and annotated hit-rate analysis, stratified by catalog, currency and C engine.
+- Add exact sign tests, nonparametric median intervals, standardized paired differences and Holm-adjusted p-values.
+- Add participant difference distribution plots and exportable statistical reports; document assumptions and limits.
+- Harden CSV mode validation and composite grouping keys; clear stale statistical output on failed imports.
+- Add statistical unit tests and build integration.
+
+
 ## 1.4.0 — 2026-12-16
 
 - Add a human annotation workbench for fixed-case product suitability, exact-source risk evidence and record-level review.

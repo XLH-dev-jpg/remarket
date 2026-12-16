@@ -6,7 +6,7 @@
   <meta name="description" content="RE:MARKET 二手商品消费者认知决策辅助系统">
   <meta name="theme-color" content="#146d5c">
   <title>RE:MARKET · 二手购物决策助手</title>
-  <link rel="stylesheet" href="./assets/style.css?v=20261216-4">
+  <link rel="stylesheet" href="./assets/style.css?v=20261216-5">
 </head>
 <body>
 <header><div class="nav"><div class="logo">RE:<b>MARKET</b> <span class="small">/ D-4</span></div><span class="badge" id="connection">公开演示 · 无密钥</span></div></header>
@@ -90,7 +90,7 @@
   <section class="analysis-panel" aria-labelledby="analysisTitle">
     <div class="headrow">
       <div><h2 id="analysisTitle">05 / 实验数据分析</h2><p class="small">导入实验 CSV 或读取当前浏览器记录；所有解析、统计和报告生成均在本地完成。</p></div>
-      <span class="badge">v1.3 · local analysis</span>
+      <span class="badge">v1.5 · local analysis</span>
     </div>
     <div class="analysis-toolbar">
       <label for="analysisFile">导入实验记录 CSV</label>
@@ -103,6 +103,17 @@
     <div id="analysisOverview" class="analysis-overview"></div>
     <div id="analysisCharts" class="analysis-charts"></div>
     <div id="analysisResults" class="analysis-results"></div>
+    <div class="stats-panel" aria-labelledby="statsTitle">
+      <h3 id="statsTitle">探索性配对统计 / v1.5</h3>
+      <p class="small">仅比较相同商品池、币种、C 引擎的完整 A/B/C 用例；先在同一参与者内求平均差，再按参与者等权统计。匿名或无效编号不参与推断。</p>
+      <label for="statsStratum">分析分层（商品池 · 币种 · C 引擎）</label>
+      <select id="statsStratum" disabled></select>
+      <p id="statsStatus" class="analysis-status" role="status">暂无实验数据。</p>
+      <div id="statsChart" class="analysis-charts"></div>
+      <div id="statsResults"></div>
+      <button id="statsExport" class="secondary" type="button" disabled>导出配对统计报告 Markdown</button>
+      <p class="small">时长单位为秒，命中率差为百分点。双侧精确符号检验仅使用非零差；中位差区间为逐项至少 95% 的次序统计量区间（小样本可能不可估计）；dz 为标准化配对差，标准差为零时不计算。Holm 校正本层六个对比，跨层未校正。参与者独立性、缺失机制和用例构成仍需人工审查；结果不证明因果或真实决策效率提升。</p>
+    </div>
     <div id="analysisActions" class="analysis-actions" hidden>
       <button class="secondary" id="analysisTemplate" type="button">下载人工标注模板 CSV</button>
       <button class="secondary" id="analysisSummaryCsv" type="button">下载统计汇总 CSV</button>
@@ -125,15 +136,16 @@
     <div class="analysis-actions"><button id="goldExport" type="button">导出人工复核 CSV（可导入 05）</button><button id="goldBackup" type="button">备份人工标注 JSON</button></div>
     <p id="goldStatus" class="analysis-status" role="status">尚未进行人工标注。</p>
   </section>
-  <footer>RE:MARKET · Research prototype / v1.4 · 模拟数据与实验记录仅用于教学演示</footer>
+  <footer>RE:MARKET · Research prototype / v1.5 · 模拟数据与实验记录仅用于教学演示</footer>
 </main>
 <dialog id="detail"><button class="close" id="close">关闭</button><div id="detailContent"></div></dialog>
-<script defer src="./assets/engine.js?v=20261216-4"></script>
-<script defer src="./assets/products.js?v=20261216-4"></script>
-<script defer src="./assets/queries.js?v=20261216-4"></script>
-<script defer src="./assets/app.js?v=20261216-4"></script>
-<script defer src="./assets/gold.js?v=20261216-4"></script>
-<script defer src="./assets/experiment.js?v=20261216-4"></script>
-<script defer src="./assets/analysis.js?v=20261216-4"></script>
+<script defer src="./assets/engine.js?v=20261216-5"></script>
+<script defer src="./assets/products.js?v=20261216-5"></script>
+<script defer src="./assets/queries.js?v=20261216-5"></script>
+<script defer src="./assets/app.js?v=20261216-5"></script>
+<script defer src="./assets/gold.js?v=20261216-5"></script>
+<script defer src="./assets/experiment.js?v=20261216-5"></script>
+<script defer src="./assets/stats.js?v=20261216-5"></script>
+<script defer src="./assets/analysis.js?v=20261216-5"></script>
 </body>
 </html>

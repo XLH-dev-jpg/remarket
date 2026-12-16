@@ -108,7 +108,7 @@
       const line = raw.__row_number || index + 2;
       const caseId = String(raw.case_id || '').trim();
       const mode = String(raw.mode || '').trim().toLowerCase();
-      if (!caseId || !MODE_LABEL[mode]) {
+      if (!caseId || !Object.hasOwn(MODE_LABEL, mode)) {
         invalidRows += 1;
         warnings.push('第 ' + line + ' 行缺少 case_id，或 mode 不是 baseline / traditional / assisted，已排除。');
         return;
@@ -171,7 +171,7 @@
     const latestByKey = new Map();
     let duplicateRows = 0;
     valid.forEach(row => {
-      const key = [row.participant_id || 'anonymous', row.case_id, row.mode].join('::');
+      const key = JSON.stringify([row.participant_id || '', row.case_id, row.mode]);
       if (latestByKey.has(key)) {
         duplicateRows += 1;
         const previous = latestByKey.get(key);
@@ -252,7 +252,7 @@
 
     const groups = new Map();
     rows.forEach(row => {
-      const key = [row.participant_id || 'anonymous', row.case_id].join('::');
+      const key = JSON.stringify([row.participant_id || '', row.case_id]);
       if (!groups.has(key)) groups.set(key, new Map());
       groups.get(key).set(row.mode, row);
     });
@@ -508,6 +508,7 @@
       '<h3>配对比较与 Top-6 重合</h3><p class="small">时长差按“右侧模式 − 左侧模式”计算；负值表示右侧模式记录的页面操作时长更短。Jaccard = 两个 Top-6 商品 ID 集合交集 / 并集。</p><div class="analysis-table-wrap"><table><thead><tr><th>比较</th><th>配对计时数</th><th>平均时长差（秒）</th><th>时长差中位数（秒）</th><th>重合样本数</th><th>平均 Jaccard</th></tr></thead><tbody>' + pairRows + '</tbody></table></div>';
     actions.hidden = rows.length === 0;
     root.__REMARKET_ANALYSIS_LAST__ = { normalized, summary, source };
+    if (root.ReMarketStats) root.ReMarketStats.render(summary);
   }
 
   function initUi() {
@@ -549,6 +550,8 @@
         document.getElementById('analysisCharts').innerHTML = '';
         document.getElementById('analysisResults').innerHTML = '';
         document.getElementById('analysisActions').hidden = true;
+        root.__REMARKET_ANALYSIS_LAST__ = null;
+        if (root.ReMarketStats) root.ReMarketStats.render(null);
       } finally {
         fileInput.value = '';
       }
