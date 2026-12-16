@@ -67,11 +67,29 @@ def normalize_requirement(raw: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def validate_scoring_items(raw: dict[str, Any], candidates: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    values = raw.get("items")
+def _product_source_texts(product: dict[str, Any]) -> list[str]:
+    return [
+        str(product.get(key, ""))
+        for key in ("name", "cat", "brand", "cond", "description", "risk", "features", "risks", "reviews")
+        if product.get(key) not in (None, "")
+    ]
+
+
+def validate_scoring_items(
+    raw: dict[str, Any],
+    candidates: list[dict[str, Any]],
+    requirement: dict[str, Any] | None = None,
+) -> list[dict[str, Any]]:
+    """Validate IDs, scores and every displayed evidence quote against source text."""
+    values = raw.get("items") if isinstance(raw, dict) else None
     if not isinstance(values, list):
         raise ValidationError("scoring response must contain an items array")
     allowed = {str(p["id"]): p for p in candidates}
+    allowed_factors = {
+        str(value).strip()
+        for value in (requirement or {}).get("key_factors", [])
+        if str(value).strip()
+    }
     seen: set[str] = set()
     validated: list[dict[str, Any]] = []
     for item in values:
@@ -84,36 +102,57 @@ def validate_scoring_items(raw: dict[str, Any], candidates: list[dict[str, Any]]
             parts = {key: clamp_score(item[key]) for key in DIMENSIONS}
         except (KeyError, TypeError, ValueError):
             continue
-        product = allowed[product_id]
-        source_texts = [
-            str(product.get("name", "")),
-            str(product.get("cond", "")),
-            str(product.get("description", "")),
-            str(product.get("risk", "")),
-            str(product.get("reviews", "")),
-        ]
+
+        source_texts = _product_source_texts(allowed[product_id])
+
+        # A preference is only shown as matched when the model supplies a quote
+        # that both belongs to the user's stated factors and exists in source data.
+        matched_evidence = []
+        matched_keys: set[tuple[str, str]] = set()
+        raw_matches = item.get("matched_evidence", [])
+        if isinstance(raw_matches, list):
+            for match in raw_matches:
+                if not isinstance(match, dict):
+                    continue
+                factor = str(match.get("factor", "")).strip()
+                evidence = str(match.get("evidence", "")).strip()
+                key = (factor, evidence)
+                if (
+                    factor not in allowed_factors
+                    or not evidence_is_grounded(evidence, source_texts)
+                    or key in matched_keys
+                ):
+                    continue
+                matched_keys.add(key)
+                matched_evidence.append({"factor": factor, "evidence": evidence[:240]})
+
+        # Do not display a model-authored risk description as if it were a fact.
+        # The visible description is the validated source excerpt itself.
         risk_items = []
-        for risk in item.get("risks", []) if isinstance(item.get("risks", []), list) else []:
-            if not isinstance(risk, dict):
-                continue
-            evidence = str(risk.get("evidence", "")).strip()
-            severity = str(risk.get("severity", "Medium")).title()
-            if severity not in {"Low", "Medium", "High"}:
-                continue
-            if not evidence_is_grounded(evidence, source_texts):
-                continue
-            risk_items.append({
-                "description": str(risk.get("description", "")).strip()[:240],
-                "severity": severity,
-                "evidence": evidence[:240],
-            })
-        matched = item.get("matched_features", [])
-        if not isinstance(matched, list):
-            matched = []
+        risk_keys: set[str] = set()
+        raw_risks = item.get("risks", [])
+        if isinstance(raw_risks, list):
+            for risk in raw_risks:
+                if not isinstance(risk, dict):
+                    continue
+                evidence = str(risk.get("evidence", "")).strip()
+                severity = str(risk.get("severity", "Medium")).title()
+                if severity not in {"Low", "Medium", "High"}:
+                    continue
+                if not evidence_is_grounded(evidence, source_texts) or evidence in risk_keys:
+                    continue
+                risk_keys.add(evidence)
+                risk_items.append({
+                    "description": evidence[:240],
+                    "severity": severity,
+                    "evidence": evidence[:240],
+                })
+
         validated.append({
             "id": product_id,
             "parts": parts,
-            "matched_features": [str(x)[:100] for x in matched[:10]],
+            "matched_features": list(dict.fromkeys(row["factor"] for row in matched_evidence)),
+            "matched_evidence": matched_evidence[:10],
             "risks": risk_items[:10],
         })
         seen.add(product_id)
@@ -122,19 +161,37 @@ def validate_scoring_items(raw: dict[str, Any], candidates: list[dict[str, Any]]
     return validated
 
 
-def validate_explanations(raw: dict[str, Any], allowed_ids: set[str]) -> dict[str, dict[str, str]]:
-    values = raw.get("items")
+def validate_explanations(
+    raw: dict[str, Any],
+    allowed_products: dict[str, dict[str, Any]],
+) -> dict[str, dict[str, list[str]]]:
+    """Accept only exact source excerpts; discard free-form model prose."""
+    values = raw.get("items") if isinstance(raw, dict) else None
     if not isinstance(values, list):
         return {}
-    result: dict[str, dict[str, str]] = {}
+    result: dict[str, dict[str, list[str]]] = {}
     for item in values:
         if not isinstance(item, dict):
             continue
         product_id = str(item.get("id", ""))
-        if product_id not in allowed_ids:
+        product = allowed_products.get(product_id)
+        if product is None:
             continue
+        source_texts = _product_source_texts(product)
+
+        def excerpts(name: str) -> list[str]:
+            raw_values = item.get(name, [])
+            if not isinstance(raw_values, list):
+                return []
+            valid = []
+            for value in raw_values[:5]:
+                quote = str(value).strip()
+                if quote and evidence_is_grounded(quote, source_texts) and quote not in valid:
+                    valid.append(quote[:240])
+            return valid[:3]
+
         result[product_id] = {
-            "reason": str(item.get("reason", "")).strip()[:600],
-            "risk_warning": str(item.get("risk_warning", "")).strip()[:400],
+            "supporting_evidence": excerpts("supporting_evidence"),
+            "caveat_evidence": excerpts("caveat_evidence"),
         }
     return result

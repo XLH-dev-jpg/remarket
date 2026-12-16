@@ -17,7 +17,7 @@
   let timerKey = null;
   const participant = () => $('participantId').value.trim().toUpperCase();
   const validParticipant = () => ReMarketGold.validParticipant(participant());
-  const taskKey = state => JSON.stringify([participant(), currentCase().case_id, state.query, state.mode, state.engine, state.catalog_version, state.currency]);
+  const taskKey = state => JSON.stringify([participant(), currentCase().case_id, state.query, state.mode, state.engine, state.catalog_version, state.currency, state.retrieval_mode]);
   function updateParticipantOrder() {
     const order=ReMarketGold.suggestedOrder(participant(), $('caseSelect').value);
     $('participantOrder').textContent=!validParticipant()?'编号格式错误：请使用 P001 等匿名编号。':order.length?'建议模式顺序：'+order.map(m=>MODES.find(x=>x.key===m).label.split(' · ')[0]).join(' → ')+'（轮换分配，非随机抽签）':'未编号或自定义需求：可自由选择模式。';
@@ -121,6 +121,7 @@
       query: item.query,
       mode: state.mode,
       engine: state.engine || 'none',
+      retrieval_mode: state.retrieval_mode || 'unknown',
       catalog_version: state.catalog_version || 'unknown',
       currency: state.currency || 'unknown',
       filters: JSON.stringify(state.filters || {}),
@@ -143,7 +144,7 @@
       $('feedback').textContent = '当前没有可导出的实验记录。';
       return;
     }
-    const keys = ['timestamp', 'participant_id', 'case_id', 'scenario', 'query', 'mode', 'engine', 'catalog_version', 'currency', 'filters', 'top6_ids', 'top6_risk_output', 'task_seconds', 'requirement_json'];
+    const keys = ['timestamp', 'participant_id', 'case_id', 'scenario', 'query', 'mode', 'engine', 'retrieval_mode', 'catalog_version', 'currency', 'filters', 'top6_ids', 'top6_risk_output', 'task_seconds', 'requirement_json'];
     const quote = value => {
       const safe = String(value ?? '').replace(/^[=+\-@\t\r]/, char => "'" + char).replace(/"/g, '""');
       return '"' + safe + '"';

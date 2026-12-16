@@ -21,7 +21,7 @@ MAX_BODY = 16 * 1024
 
 
 class Handler(SimpleHTTPRequestHandler):
-    server_version = "REMARKET/2.0.0"
+    server_version = "REMARKET/2.1.0"
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(DOCS), **kwargs)

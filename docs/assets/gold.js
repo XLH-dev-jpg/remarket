@@ -56,7 +56,7 @@
     }
     return blank;
   }
-  const COLUMNS=['timestamp','participant_id','case_id','scenario','query','mode','engine','catalog_version','currency','filters','top6_ids','top6_risk_output','task_seconds','requirement_json','top6_hit','gold_risk_count','matched_risk_count','parse_fields_correct','parse_fields_total'];
+  const COLUMNS=['timestamp','participant_id','case_id','scenario','query','mode','engine','retrieval_mode','catalog_version','currency','filters','top6_ids','top6_risk_output','task_seconds','requirement_json','top6_hit','gold_risk_count','matched_risk_count','parse_fields_correct','parse_fields_total'];
   function quote(value) { let s=String(value??''); if (/^[=+\-@\t\r]/.test(s)) s="'"+s; return '"'+s.replace(/"/g,'""')+'"'; }
   function annotatedCsv(rows,queries,products,gold) {
     return '\uFEFF'+[COLUMNS.join(','),...rows.map(row=>{

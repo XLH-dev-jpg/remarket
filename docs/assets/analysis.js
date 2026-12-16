@@ -17,7 +17,7 @@
   ];
   const BASE_COLUMNS = [
     'timestamp', 'participant_id', 'case_id', 'scenario', 'query', 'mode',
-    'engine', 'catalog_version', 'currency', 'filters', 'top6_ids',
+    'engine', 'retrieval_mode', 'catalog_version', 'currency', 'filters', 'top6_ids',
     'top6_risk_output', 'task_seconds'
   ];
 
@@ -154,6 +154,7 @@
         query: String(raw.query || '').trim(),
         mode,
         engine: String(raw.engine || '').trim(),
+        retrieval_mode: String(raw.retrieval_mode || 'legacy/unknown').trim(),
         catalog_version: String(raw.catalog_version || '').trim(),
         currency: String(raw.currency || '').trim().toUpperCase(),
         top6_ids: top6Ids,

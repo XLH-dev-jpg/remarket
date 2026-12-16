@@ -24,10 +24,17 @@ let results = [];
 let modelResults = null;
 let modelCurrency = null;
 let modelCatalogVersion = null;
+let modelRetrievalMode = null;
 let busy = false;
 let catalogVersion = 'demo-20-v1.2';
 
 const MODE_NAMES = { baseline: '无 AI 基线', traditional: '传统条件筛选', assisted: 'AI 辅助推荐' };
+const RETRIEVAL_NAMES = {
+  chroma: 'Chroma 语义召回',
+  'chroma+catalog': 'Chroma 语义召回 + 商品目录补足',
+  catalog_fallback: '语义召回未命中有效候选，已回退商品目录',
+  catalog: '商品目录召回（向量检索不可用或未返回结果）'
+};
 const DIMENSION_NAMES = {
   functionality_match: '需求功能匹配', budget_fit: '预算符合度', risk_match: '风险匹配度',
   condition_quality: '成色质量', brand_attitude: '品牌态度'
@@ -85,8 +92,9 @@ function renderCards() {
         <h3>${esc(product.name)}</h3>
         <div class="price">${esc(formatPrice(product.price, product.currency || CATALOG_CURRENCY))}</div>
         ${assisted ? `<div class="grade">${esc(product.grade || '匹配评分')} · ${esc(product.engine === 'glm' ? 'GLM' : '规则引擎')}</div>
+          ${product.engine === 'glm' ? '<div class="small">模型估计分 · 非实测准确率</div>' : ''}
           <div class="bar"><i style="width:${Math.max(0, Math.min(100, Number(product.score) || 0))}%"></i></div>
-          <div class="reason"><b>匹配依据</b><br>${esc(product.reason || '查看评分明细')}</div>
+          <div class="reason"><b>${esc(product.engine === 'glm' ? '评分与证据摘要' : '匹配依据')}</b><br>${esc(product.reason || '查看评分明细')}</div>
           <div class="risk"><b>风险提示</b><br>${esc(riskText)}</div>`
           : `<p class="small">${esc(product.description)}</p>`}
       </div>
@@ -121,7 +129,8 @@ function render() {
     $('modeNote').textContent = '按品类、品牌、成色和价格区间手动筛选；可选价格或成色单一维度排序，默认保留原始顺序。';
   } else if (modelResults !== null) {
     results = modelResults;
-    $('modeNote').textContent = '本地 GLM 模式：品类与预算（1.2 倍容差）粗筛，最多 30 个候选，五维评分后输出 Top 20；Top 5 提供模型解释。风险字段保留原文依据。';
+    const retrievalLabel = RETRIEVAL_NAMES[modelRetrievalMode] || '召回方式未知';
+    $('modeNote').textContent = `本地 GLM 模式（${retrievalLabel}）：最多 30 个候选，五维模型估计分后输出 Top 20；Top 5 仅展示经过商品原文校验的证据摘录。分数不是实测准确率。`;
   } else {
     results = ReMarket.recommend(PRODUCTS, requirement, 'assisted');
     $('modeNote').textContent = '公开网页使用可复现规则引擎：品类与预算（1.2 倍容差）粗筛，最多 30 个候选，五维加权排序并输出 Top 20。不是实时大模型推理。';
@@ -150,6 +159,7 @@ function analyze() {
   modelResults = null;
   modelCurrency = null;
   modelCatalogVersion = null;
+  modelRetrievalMode = null;
   catalogVersion = 'demo-20-v1.2';
   mode = 'assisted';
   page = 0;
@@ -179,11 +189,11 @@ $('cards').onclick = event => {
     ? `<h3>五维评分明细</h3><div class="score-breakdown">${Object.entries(product.parts).map(([key, value]) => `<div><span>${esc(DIMENSION_NAMES[key] || key)}</span><b>${Math.round(value)} 分</b><small>权重 ${Number(product.weights[key]).toFixed(1)}%</small></div>`).join('')}</div>`
     : '';
   const riskItems = Array.isArray(product.risk_items) && product.risk_items.length
-    ? `<h3>已校验风险证据</h3>${product.risk_items.map(item => `<p class="risk"><b>${esc(item.severity)}</b> · ${esc(item.description)}<br><small>原文证据：${esc(item.evidence)}</small></p>`).join('')}`
+    ? `<h3>已校验风险证据</h3>${product.risk_items.map(item => `<p class="risk"><b>模型风险等级：${esc(item.severity)}</b><br><small>商品原文：${esc(item.evidence)}</small></p>`).join('')}`
     : '';
   $('detailContent').innerHTML = `<div class="detail-hero"><div class="detail-art"><span class="device device-art" aria-hidden="true" data-device="${esc(product.cat)}"><i></i></span></div><div><div class="section-kicker">PRODUCT OVERVIEW · 模拟商品</div><h2 id="detailTitle">${esc(product.name)}</h2><div class="detail-price">${esc(formatPrice(product.price, product.currency || CATALOG_CURRENCY))}</div><p class="meta">${esc(product.cond)} · ${esc(product.brand)}</p></div></div>
     <p><b>模拟描述：</b>${esc(product.description)}</p>${mode === "assisted" ? `<p><b>风险原文（样本记录）：</b>${esc(product.risk || "未提供明确记录")}</p>` : ""}<p><b>数据来源：</b>${esc(product.source || '公开演示模拟数据')}</p>
-    ${mode === 'assisted' ? `<p><b>匹配分：</b>${esc(product.score)} / 100 · ${esc(product.grade || '')}</p><div class="reason">${esc(product.reason || '')}</div><div class="risk">${esc(product.risk_warning || product.risk || '当前样本未提供明确风险记录，仍需自行验机。')}</div>${parts}${riskItems}` : ''}
+    ${mode === 'assisted' ? `<p><b>匹配分：</b>${esc(product.score)} / 100 · ${esc(product.grade || '')}</p>${product.engine === 'glm' ? '<p class="small">五维分数为模型估计，尚非经人工金标准验证的准确率；以下证据摘录已按商品原文校验。</p>' : ''}<div class="reason">${esc(product.reason || '')}</div><div class="risk">${esc(product.risk_warning || product.risk || '当前样本未提供明确风险记录，仍需自行验机。')}</div>${parts}${riskItems}` : ''}
     <p class="small">本项目不支持真实交易或实物鉴定；请独立核实商品描述、维修记录和售后条件。</p>`;
   $('detail').showModal();
 };
@@ -218,6 +228,7 @@ $('llm').onclick = async () => {
     modelResults = payload.products || [];
     modelCurrency = String(payload.currency || CATALOG_CURRENCY).toUpperCase();
     modelCatalogVersion = payload.catalog_version || 'local-catalog-v1.2';
+    modelRetrievalMode = payload.retrieval_mode || 'unknown';
     activeCurrency = modelCurrency;
     catalogVersion = modelCatalogVersion;
     mode = 'assisted';
@@ -243,6 +254,9 @@ window.REMARKET_GET_STATE = () => ({
   results: Array.isArray(results) ? results.slice() : [],
   filters: mode === 'traditional' ? currentFilters() : {},
   currency: activeCurrency,
-  catalog_version: catalogVersion
+  catalog_version: catalogVersion,
+  retrieval_mode: mode === 'assisted'
+    ? (modelResults !== null ? (modelRetrievalMode || 'unknown') : 'browser-rule')
+    : 'not-applicable'
 });
 render();
