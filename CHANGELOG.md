@@ -6,7 +6,8 @@
 - Replace free-form Top-5 model explanations with validated source excerpts and deterministic score summaries.
 - Label GLM dimension scores as estimates rather than measured accuracy.
 - Fingerprint private catalogs by normalized content hash to prevent false paired-experiment matches.
-- Add regression tests for grounded explanations and catalog-version stability.
+- Add regression tests for grounded explanations, catalog-version stability, and partial/stale Chroma recall fallback.
+- Preserve semantic ranking while supplementing candidates after hard filters; record the retrieval path in experiment exports.
 
 
 ## 2.0.0 — 2026-12-16

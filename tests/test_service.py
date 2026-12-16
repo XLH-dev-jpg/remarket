@@ -26,6 +26,62 @@ class CandidatePoolTests(unittest.TestCase):
         result, _ = candidate_pool(products, {"category": "手机", "budget_max": None}, "phone", limit=30)
         self.assertEqual(len(result), 30)
 
+    def test_partial_chroma_results_are_filtered_and_supplemented_without_duplicates(self):
+        products = [
+            {"id": "p1", "cat": "手机", "price": 900},
+            {"id": "p2", "cat": "手机", "price": 1000},
+            {"id": "p3", "cat": "手机", "price": 1100},
+            {"id": "l1", "cat": "笔记本", "price": 800},
+            {"id": "p4", "cat": "手机", "price": 1500},
+        ]
+        with patch("api.retrieval.retrieve_goods", return_value=["p2", "l1", "p4", "stale-id", "p2"]):
+            result, mode = candidate_pool(
+                products, {"category": "手机", "budget_max": 1000}, "phone", limit=3
+            )
+        self.assertEqual([item["id"] for item in result], ["p2", "p1", "p3"])
+        self.assertEqual(mode, "chroma+catalog")
+
+    def test_chroma_relevance_order_is_preserved_when_it_fills_candidate_limit(self):
+        products = [
+            {"id": "p1", "cat": "手机", "price": 900},
+            {"id": "p2", "cat": "手机", "price": 1000},
+            {"id": "p3", "cat": "手机", "price": 1100},
+        ]
+        with patch("api.retrieval.retrieve_goods", return_value=["p3", "p2", "p1"]):
+            result, mode = candidate_pool(
+                products, {"category": "手机", "budget_max": None}, "phone", limit=2
+            )
+        self.assertEqual([item["id"] for item in result], ["p3", "p2"])
+        self.assertEqual(mode, "chroma")
+
+    def test_stale_or_filtered_chroma_results_fall_back_to_eligible_catalog(self):
+        products = [
+            {"id": "p1", "cat": "手机", "price": 900},
+            {"id": "l1", "cat": "笔记本", "price": 800},
+            {"id": "p2", "cat": "手机", "price": 1000},
+            {"id": "p3", "cat": "手机", "price": 1500},
+        ]
+        with patch("api.retrieval.retrieve_goods", return_value=["deleted-id", "l1", "p3"]):
+            result, mode = candidate_pool(
+                products, {"category": "手机", "budget_max": 1000}, "phone", limit=3
+            )
+        self.assertEqual([item["id"] for item in result], ["p1", "p2"])
+        self.assertEqual(mode, "catalog_fallback")
+
+    def test_empty_or_unavailable_chroma_results_use_catalog(self):
+        products = [
+            {"id": "p1", "cat": "手机", "price": 900},
+            {"id": "l1", "cat": "笔记本", "price": 800},
+        ]
+        for retrieval_result in (None, []):
+            with self.subTest(retrieval_result=retrieval_result):
+                with patch("api.retrieval.retrieve_goods", return_value=retrieval_result):
+                    result, mode = candidate_pool(
+                        products, {"category": "手机", "budget_max": None}, "phone", limit=3
+                    )
+                self.assertEqual([item["id"] for item in result], ["p1"])
+                self.assertEqual(mode, "catalog")
+
     def test_currency_detection_and_catalog_metadata(self):
         self.assertEqual(detect_query_currency("budget $500 for a phone"), "USD")
         self.assertEqual(detect_query_currency("预算2000元买手机"), "CNY")
@@ -101,6 +157,7 @@ class CandidatePoolTests(unittest.TestCase):
         self.assertNotIn("绝对值得购买", item["reason"])
         self.assertEqual(item["risk_items"][0]["description"], "非原装后盖已更换")
         self.assertEqual(result["catalog_version"], "demo-20-v1.2")
+        self.assertEqual(result["retrieval_mode"], "catalog")
 
 
 if __name__ == "__main__":

@@ -134,3 +134,20 @@ test('Markdown report states the limits of page timing and inferred accuracy', (
   assert.ok(report.includes('人工金标准'));
   assert.ok(report.includes('不自动宣称统计显著性'));
 });
+
+
+test('retrieval mode metadata survives normalization and annotation template export', () => {
+  const normalized = analysis.normalizeRows([
+    row('assisted', { retrieval_mode: 'chroma+catalog' }),
+    row('baseline')
+  ]);
+  const assisted = normalized.rows.find(item => item.mode === 'assisted');
+  const legacy = normalized.rows.find(item => item.mode === 'baseline');
+  assert.equal(assisted.retrieval_mode, 'chroma+catalog');
+  assert.equal(legacy.retrieval_mode, 'legacy/unknown');
+  const csv = analysis.buildAnnotationTemplate(normalized.rows);
+  const header = csv.split(/\r?\n/, 1)[0];
+  assert.ok(header.includes('retrieval_mode'));
+  assert.ok(csv.includes('chroma+catalog'));
+  assert.ok(csv.includes('legacy/unknown'));
+});

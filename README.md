@@ -157,7 +157,7 @@ pip install -r requirements-rag.txt
 python scripts/build_vector_db.py --goods data/private/cleaned-sample.json --requirements data/demo-queries.json --persist-dir data/private/chroma
 ```
 
-默认嵌入模型为 `sentence-transformers/all-MiniLM-L6-v2`；集合为 `goods_kb` 与 `user_req_kb`。本地服务配置 `CHROMA_PERSIST_DIR=data/private/chroma` 后会尝试从 `goods_kb` 召回候选；若本地向量库或依赖不可用，会回退到商品目录。`user_req_kb` 目前用于相似需求检索扩展，不参与当前在线评分。
+默认嵌入模型为 `sentence-transformers/all-MiniLM-L6-v2`；集合为 `goods_kb` 与 `user_req_kb`。本地服务配置 `CHROMA_PERSIST_DIR=data/private/chroma` 后会优先按 Chroma 相关性召回候选，再执行品类与预算硬筛；若有效候选不足 30 件，会按商品目录原始顺序补足，避免向量索引过期或过滤后候选不足导致推荐池意外缩小。若向量库不可用或无结果，则回退到商品目录。API 会返回 `retrieval_mode`，实验 CSV 也会记录该字段，便于追溯候选来源。`user_req_kb` 目前用于相似需求检索扩展，不参与当前在线评分。
 
 ## 6. 目录结构
 

@@ -76,30 +76,68 @@ def _category_matches(product: dict[str, Any], category: str) -> bool:
 def candidate_pool(
     products: list[dict[str, Any]], requirement: dict[str, Any], query: str, limit: int = 30
 ) -> tuple[list[dict[str, Any]], str]:
-    """Category + 1.2x budget hard filter, then stable cap at 30 candidates."""
+    """Prefer ranked Chroma results, then fill remaining slots from the catalog."""
+    if limit < 1:
+        raise ValueError("limit must be a positive integer")
+
     from api.retrieval import retrieve_goods
 
-    retrieved_ids = retrieve_goods(query, top_k=max(limit * 2, 60))
-    if retrieved_ids:
-        by_id = {str(p["id"]): p for p in products}
-        ordered = [by_id[value] for value in retrieved_ids if value in by_id]
-        retrieval_mode = "chroma"
-    else:
-        ordered = products
-        retrieval_mode = "catalog"
+    # Keep the first occurrence of each catalog ID and preserve source order for fallback.
+    catalog_by_id: dict[str, dict[str, Any]] = {}
+    for product in products:
+        product_id = str(product.get("id", "")).strip()
+        if product_id and product_id not in catalog_by_id:
+            catalog_by_id[product_id] = product
 
     budget = requirement.get("budget_max")
     ceiling = float(budget) * 1.2 if budget is not None else None
-    result = []
-    for product in ordered:
+
+    def eligible(product: dict[str, Any]) -> bool:
         if not _category_matches(product, requirement.get("category", "不限")):
+            return False
+        if ceiling is not None:
+            try:
+                price = float(product.get("price", 0))
+            except (TypeError, ValueError):
+                return False
+            if price > ceiling:
+                return False
+        return True
+
+    retrieved_ids = retrieve_goods(query, top_k=max(limit * 2, 60))
+    if not retrieved_ids:
+        return [product for product in catalog_by_id.values() if eligible(product)][:limit], "catalog"
+
+    # Preserve Chroma's relevance order, but ignore stale IDs, duplicates and hard-filter failures.
+    semantic_candidates: list[dict[str, Any]] = []
+    seen_ids: set[str] = set()
+    for value in retrieved_ids:
+        product_id = str(value).strip()
+        if not product_id or product_id in seen_ids:
             continue
-        if ceiling is not None and float(product.get("price", 0)) > ceiling:
+        seen_ids.add(product_id)
+        product = catalog_by_id.get(product_id)
+        if product is not None and eligible(product):
+            semantic_candidates.append(product)
+            if len(semantic_candidates) >= limit:
+                return semantic_candidates, "chroma"
+
+    # A partial or stale vector index must not silently shrink the eligible candidate pool.
+    result = semantic_candidates[:]
+    fallback_added = 0
+    for product_id, product in catalog_by_id.items():
+        if product_id in seen_ids or not eligible(product):
             continue
         result.append(product)
+        fallback_added += 1
         if len(result) >= limit:
             break
-    return result, retrieval_mode
+
+    if fallback_added:
+        return result, "chroma+catalog" if semantic_candidates else "catalog_fallback"
+    if semantic_candidates:
+        return result, "chroma"
+    return result, "catalog_fallback"
 
 
 def catalog_version(products: list[dict[str, Any]]) -> str:
