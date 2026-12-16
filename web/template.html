@@ -4,15 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="RE:MARKET 二手商品消费者认知决策辅助系统">
-  <meta name="theme-color" content="#146d5c">
+  <meta name="theme-color" content="#f5f5f7">
   <title>RE:MARKET · 二手购物决策助手</title>
-  <link rel="stylesheet" href="./assets/style.css?v=20261216-5">
+  <link rel="stylesheet" href="./assets/style.css?v=20261216-6">
 </head>
-<body>
-<header><div class="nav"><div class="logo">RE:<b>MARKET</b> <span class="small">/ D-4</span></div><span class="badge" id="connection">公开演示 · 无密钥</span></div></header>
-<main class="wrap">
+<body data-view="shop">
+<header><div class="nav"><a class="logo" href="#top" aria-label="RE:MARKET 首页">RE:<b>MARKET</b></a><nav class="view-switch" aria-label="工作空间"><button id="shopView" type="button" aria-pressed="true">购物助手</button><button id="researchView" type="button" aria-pressed="false">研究实验室</button></nav><span class="badge" id="connection">公开演示 · 无密钥</span></div></header>
+<main class="wrap" id="top">
   <section class="hero">
-    <div><div class="eyebrow">CONSUMER DECISION LAB</div><h1>买二手，不靠猜。</h1><p>从自然语言需求到可解释推荐，让预算、偏好与商品风险一目了然。</p></div>
+    <div class="hero-copy"><div class="eyebrow">RE:MARKET / DECISION INTELLIGENCE</div><h1>好选择。<br><span>有依据。</span></h1><p>描述你的需求，发现适合的二手数码商品。<br class="desktop-only">从预算到潜在风险，每一个选择都更清楚。</p><a class="hero-link" href="#workspace">开始探索 <span aria-hidden="true">→</span></a></div>
     <aside>
       <div class="stat"><b id="total">20</b><small>模拟商品</small></div>
       <div class="stat"><b>3</b><small>对照模式</small></div>
@@ -21,9 +21,9 @@
   </section>
   <p class="notice">研究原型 · 当前公开演示使用模拟商品与浏览器规则引擎，不代表真实交易、市场报价或验机结论；在线页面不会调用大模型。</p>
 
-  <div class="layout">
+  <div class="layout" id="workspace">
     <section class="panel">
-      <h2>01 / 购物需求</h2>
+      <h2>找到你的理想商品</h2>
       <label for="query">用自己的话描述</label>
       <textarea id="query" maxlength="1000">预算2500元，想买二手手机，关注电池健康度，担心维修风险</textarea>
       <div class="examples">
@@ -35,9 +35,9 @@
       <button class="secondary" id="llm" hidden>使用 GLM 实时解析与推荐</button>
       <p id="error" role="status" class="error"></p>
       <div class="sep"></div>
-      <h2>02 / 结构化需求</h2>
+      <h2>需求概览</h2>
       <div class="parsed" id="parsed"></div>
-      <div class="sep"></div>
+      <div class="research-only"><div class="sep"></div>
       <h2>03 / 对照实验记录</h2>
       <p class="small">选择固定用例后，在同一需求下分别运行 A/B/C。记录保存在当前浏览器，可跨刷新恢复并导出 CSV。</p>
       <label for="participantId">匿名参与者编号（可选，P001–P999999）</label>
@@ -50,11 +50,11 @@
       <button class="secondary" id="record">记录当前模式</button>
       <button class="secondary" id="export">导出实验记录 CSV（<span id="count">0</span>）</button>
       <button class="secondary" id="clear">清空当前页面记录</button>
-      <p class="small" id="feedback" role="status"></p>
+      <p class="small" id="feedback" role="status"></p></div>
     </section>
 
-    <section class="results">
-      <div class="tabs" role="group" aria-label="推荐模式">
+    <section class="results"><div class="section-kicker shop-only">CURATED FOR YOU</div>
+      <div class="tabs research-only" role="group" aria-label="推荐模式">
         <button data-mode="baseline" aria-pressed="false">A · 无 AI</button>
         <button data-mode="traditional" aria-pressed="false">B · 传统推荐</button>
         <button data-mode="assisted" class="active" aria-pressed="true">C · 辅助推荐</button>
@@ -79,7 +79,14 @@
       <div class="pages"><button id="prev">上一页</button><span id="page"></span><button id="next">下一页</button></div>
     </section>
   </div>
-  <section class="experiment-panel" aria-labelledby="experimentTitle">
+  <section class="decision-panel shop-only" aria-labelledby="decisionTitle" id="decision">
+    <div class="headrow"><div><div class="section-kicker">YOUR SHORTLIST</div><h2 id="decisionTitle">把选择放在一起。</h2><p>收藏公开模拟商品，最多并列对比三件；自定义权重仅作用于此处的独立试算。</p></div><span class="badge" id="savedCount">0 件收藏</span></div>
+    <p id="decisionStatus" role="status" class="small"></p><div id="savedItems" class="saved-items"></div>
+    <div id="compareItems"></div>
+    <details id="weightDetails"><summary>调整我的决策权重</summary><p class="small">基于当前已解析的购物需求和规则引擎五维原始分数，重新加权；不改变推荐列表、GLM 输出或实验记录。</p><div id="weightControls" class="weight-controls"></div><button type="button" id="resetWeights">恢复系统权重</button><p id="weightNote" class="small"></p></details>
+    <button type="button" id="decisionReport" disabled>导出购买决策清单</button>
+  </section>
+  <section class="experiment-panel research-only" aria-labelledby="experimentTitle">
     <div class="headrow">
       <div><h2 id="experimentTitle">04 / A-B-C 实验工作台</h2><p class="small">按当前匿名参与者编号查看固定用例的三种模式完成情况；导出包含当前浏览器全部参与者。计时是页面操作时长，不等同于规范受试者决策时长。</p></div>
       <span class="badge">20 cases · local only</span>
@@ -87,7 +94,7 @@
     <div id="experimentStats" class="experiment-stats" aria-live="polite"></div>
     <div id="experimentTable"></div>
   </section>
-  <section class="analysis-panel" aria-labelledby="analysisTitle">
+  <section class="analysis-panel research-only" aria-labelledby="analysisTitle">
     <div class="headrow">
       <div><h2 id="analysisTitle">05 / 实验数据分析</h2><p class="small">导入实验 CSV 或读取当前浏览器记录；所有解析、统计和报告生成均在本地完成。</p></div>
       <span class="badge">v1.5 · local analysis</span>
@@ -121,7 +128,7 @@
     </div>
     <p class="small analysis-footnote">标注列：top6_hit（0/1）、gold_risk_count、matched_risk_count、parse_fields_correct、parse_fields_total。风险召回率按“人工确认正确识别的风险数 ÷ 人工标注已知风险总数”计算。task_seconds 仅为页面操作时长。分析结果不自动代表统计显著或因果效果。</p>
   </section>
-  <section class="analysis-panel gold-panel" aria-labelledby="goldTitle">
+  <section class="analysis-panel gold-panel research-only" aria-labelledby="goldTitle">
     <div class="headrow"><div><h2 id="goldTitle">06 / 人工金标准标注工作台</h2><p class="small">仅针对公开模拟商品池；请独立依据原始商品信息判定，不参考系统评分。所有标注为人工草稿，需复核。</p></div><span class="badge">v1.4 · human review</span></div>
     <h3>① 商品适配判定</h3>
     <label for="goldCase">固定需求</label> <select id="goldCase"></select>
@@ -136,16 +143,17 @@
     <div class="analysis-actions"><button id="goldExport" type="button">导出人工复核 CSV（可导入 05）</button><button id="goldBackup" type="button">备份人工标注 JSON</button></div>
     <p id="goldStatus" class="analysis-status" role="status">尚未进行人工标注。</p>
   </section>
-  <footer>RE:MARKET · Research prototype / v1.5 · 模拟数据与实验记录仅用于教学演示</footer>
+  <footer>RE:MARKET · Research prototype / v1.6 · 模拟数据与实验记录仅用于教学演示</footer>
 </main>
 <dialog id="detail"><button class="close" id="close">关闭</button><div id="detailContent"></div></dialog>
-<script defer src="./assets/engine.js?v=20261216-5"></script>
-<script defer src="./assets/products.js?v=20261216-5"></script>
-<script defer src="./assets/queries.js?v=20261216-5"></script>
-<script defer src="./assets/app.js?v=20261216-5"></script>
-<script defer src="./assets/gold.js?v=20261216-5"></script>
-<script defer src="./assets/experiment.js?v=20261216-5"></script>
-<script defer src="./assets/stats.js?v=20261216-5"></script>
-<script defer src="./assets/analysis.js?v=20261216-5"></script>
+<script defer src="./assets/engine.js?v=20261216-6"></script>
+<script defer src="./assets/products.js?v=20261216-6"></script>
+<script defer src="./assets/queries.js?v=20261216-6"></script>
+<script defer src="./assets/app.js?v=20261216-6"></script>
+<script defer src="./assets/decision.js?v=20261216-6"></script>
+<script defer src="./assets/gold.js?v=20261216-6"></script>
+<script defer src="./assets/experiment.js?v=20261216-6"></script>
+<script defer src="./assets/stats.js?v=20261216-6"></script>
+<script defer src="./assets/analysis.js?v=20261216-6"></script>
 </body>
 </html>

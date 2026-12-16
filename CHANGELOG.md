@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.6.0 — 2026-12-16
+
+- Introduce product-first silver/graphite UI, responsive cards, category illustrations and distinct shopping/research workspaces.
+- Add browser-local public-catalog favorites, three-item comparison, independent five-dimension weight preview and Markdown checklist export.
+- Preserve experimental recommendation rankings and research controls; expose original sample risk text in product details.
+- Add decision logic tests and build integration.
+
+
 ## 1.5.0 — 2026-12-16
 
 - Add participant-weighted paired timing and annotated hit-rate analysis, stratified by catalog, currency and C engine.

@@ -77,7 +77,7 @@ function renderCards() {
     const riskText = product.risk_warning || product.risk || '当前样本未提供明确风险记录，仍需自行验机';
     return `<article class="card">
       <div class="cardtop">
-        <span class="device" aria-hidden="true">${product.cat === '手机' ? '▯' : product.cat === '笔记本' ? '▰' : '◇'}</span>
+        <span class="device device-art" aria-hidden="true" data-device="${esc(product.cat)}"><i></i></span>
         ${assisted ? `<span class="score">${esc(product.score)} / 100</span>` : `<span class="badge">${esc(product.cat)}</span>`}
       </div>
       <div class="cardbody">
@@ -90,9 +90,10 @@ function renderCards() {
           <div class="risk"><b>风险提示</b><br>${esc(riskText)}</div>`
           : `<p class="small">${esc(product.description)}</p>`}
       </div>
-      <div class="cardfoot"><button data-detail="${esc(product.id)}">查看商品详情</button></div>
+      <div class="cardfoot"><button data-detail="${esc(product.id)}">查看详情 <span aria-hidden="true">›</span></button>${catalogVersion === 'demo-20-v1.2' && mode === 'assisted' && modelResults === null ? `<button class="save-button shop-only" data-save="${esc(product.id)}" aria-pressed="false">收藏</button>` : ''}</div>
     </article>`;
   }).join('') || '<div class="empty">没有符合条件的商品。请调整品类或价格区间；系统不会自动混入其他品类。</div>';
+  document.dispatchEvent(new Event('remarket:render'));
 }
 
 function render() {
@@ -182,7 +183,7 @@ $('cards').onclick = event => {
     : '';
   $('detailContent').innerHTML = `<h2>${esc(product.name)}</h2>
     <p>${esc(formatPrice(product.price, product.currency || CATALOG_CURRENCY))} · ${esc(product.cond)} · ${esc(product.brand)}</p>
-    <p><b>模拟描述：</b>${esc(product.description)}</p><p><b>数据来源：</b>${esc(product.source || '公开演示模拟数据')}</p>
+    <p><b>模拟描述：</b>${esc(product.description)}</p>${mode === "assisted" ? `<p><b>风险原文（样本记录）：</b>${esc(product.risk || "未提供明确记录")}</p>` : ""}<p><b>数据来源：</b>${esc(product.source || '公开演示模拟数据')}</p>
     ${mode === 'assisted' ? `<p><b>匹配分：</b>${esc(product.score)} / 100 · ${esc(product.grade || '')}</p><div class="reason">${esc(product.reason || '')}</div><div class="risk">${esc(product.risk_warning || product.risk || '当前样本未提供明确风险记录，仍需自行验机。')}</div>${parts}${riskItems}` : ''}
     <p class="small">本项目不支持真实交易或实物鉴定；请独立核实商品描述、维修记录和售后条件。</p>`;
   $('detail').showModal();
