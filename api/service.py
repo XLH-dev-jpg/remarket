@@ -1,6 +1,7 @@
 """Orchestrates requirement parsing, candidate recall, scoring and explanation."""
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -101,9 +102,41 @@ def candidate_pool(
     return result, retrieval_mode
 
 
-def _fallback_reason(product: dict[str, Any], parts: dict[str, float], matched: list[str]) -> str:
-    feature_text = "、".join(matched[:3]) if matched else "暂未识别到明确的偏好命中项"
-    return f"需求匹配依据：{feature_text}；商品标注成色为{product.get('cond', '未知')}，价格为 ¥{product.get('price', 0):,.0f}。请结合评分明细和原始描述复核。"
+def catalog_version(products: list[dict[str, Any]]) -> str:
+    """Return an explicit version or a stable content fingerprint for private catalogs."""
+    configured = os.getenv("REMARKET_CATALOG_VERSION", "").strip()
+    if configured:
+        return configured
+    if not os.getenv("REMARKET_PRODUCTS_PATH"):
+        return "demo-20-v1.2"
+    canonical = json.dumps(products, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:16]
+    return "private-sha256-" + digest
+
+
+def _fallback_reason(
+    parts: dict[str, float],
+    matched_evidence: list[dict[str, str]],
+    supporting_evidence: list[str] | None = None,
+    caveat_evidence: list[str] | None = None,
+) -> str:
+    labels = {
+        "functionality_match": "需求功能匹配",
+        "budget_fit": "预算符合度",
+        "risk_match": "风险匹配度",
+        "condition_quality": "成色质量",
+        "brand_attitude": "品牌态度",
+    }
+    scores = "；".join(f"{labels[key]} {round(parts[key])}/100" for key in labels)
+    sections = ["模型估计评分（非实测准确率）：" + scores]
+    if matched_evidence:
+        quotes = "；".join(f"{row['factor']}：「{row['evidence']}」" for row in matched_evidence[:3])
+        sections.append("需求偏好对应的商品原文：" + quotes)
+    if supporting_evidence:
+        sections.append("补充参考原文：" + "；".join(f"「{quote}」" for quote in supporting_evidence[:3]))
+    if caveat_evidence:
+        sections.append("建议重点复核：" + "；".join(f"「{quote}」" for quote in caveat_evidence[:3]))
+    return "。".join(sections) + "。请以商品实物和可核验资料为准。"
 
 
 def recommend(query: str) -> dict[str, Any]:
@@ -123,14 +156,14 @@ def recommend(query: str) -> dict[str, Any]:
     requirement = normalize_requirement(parsed)
     candidates, retrieval_mode = candidate_pool(products, requirement, query, limit=30)
     if not candidates:
-        return {"requirement": requirement, "products": [], "candidate_count": 0, "retrieval_mode": retrieval_mode}
+        return {"requirement": requirement, "products": [], "candidate_count": 0, "retrieval_mode": retrieval_mode, "currency": catalog_currency, "catalog_version": catalog_version(products)}
 
     candidate_payload = [
         {key: product.get(key, "") for key in ("id", "cat", "name", "price", "currency", "cond", "brand", "description", "risk", "features", "risks", "reviews")}
         for product in candidates
     ]
     model_scores = chat_json(scoring_messages(requirement, candidate_payload), max_tokens=5000)
-    validated = validate_scoring_items(model_scores, candidates)
+    validated = validate_scoring_items(model_scores, candidates, requirement)
     candidate_by_id = {str(product["id"]): product for product in candidates}
     scored = []
     for row in validated:
@@ -142,8 +175,9 @@ def recommend(query: str) -> dict[str, Any]:
             "parts": row["parts"],
             "weights": weights,
             "matched_features": row["matched_features"],
+            "matched_evidence": row["matched_evidence"],
             "risk_items": row["risks"],
-            "reason": _fallback_reason(product, row["parts"], row["matched_features"]),
+            "reason": _fallback_reason(row["parts"], row["matched_evidence"]),
             "risk_warning": product.get("risk") or "当前样本未提供明确风险记录，仍需自行验机。",
             "engine": "glm",
         })
@@ -157,21 +191,26 @@ def recommend(query: str) -> dict[str, Any]:
             "condition": item.get("cond"), "brand": item.get("brand"),
             "description": item.get("description"), "currency": item.get("currency"), "known_risk_evidence": item.get("risk_items", []),
             "score": item["score"], "grade": item["grade"], "parts": item["parts"],
+            "matched_evidence": item.get("matched_evidence", []), "risk_items": item.get("risk_items", []),
         }
         for item in top20[:5]
     ]
     try:
         explanations = validate_explanations(
             chat_json(explanation_messages(top5_payload), max_tokens=1800),
-            {str(item["id"]) for item in top20[:5]},
+            {str(item["id"]): item for item in top20[:5]},
         )
     except Exception:
         explanations = {}
     for item in top20[:5]:
         explanation = explanations.get(str(item["id"]), {})
-        if explanation.get("reason"):
-            item["reason"] = explanation["reason"]
-        # Risk warning remains sourced from the product record; do not trust a free-form model claim.
+        item["reason"] = _fallback_reason(
+            item["parts"],
+            item.get("matched_evidence", []),
+            explanation.get("supporting_evidence", []),
+            explanation.get("caveat_evidence", []),
+        )
+        # Risk warning remains the original catalog field, never free-form model prose.
         item["risk_warning"] = item.get("risk") or "当前样本未提供明确风险记录，仍需自行验机。"
     for item in top20[5:]:
         item["risk_warning"] = item.get("risk") or "当前样本未提供明确风险记录，仍需自行验机。"
@@ -182,5 +221,5 @@ def recommend(query: str) -> dict[str, Any]:
         "candidate_count": len(candidates),
         "retrieval_mode": retrieval_mode,
         "currency": catalog_currency,
-        "catalog_version": os.getenv("REMARKET_CATALOG_VERSION") or ("private-catalog-v1.2" if os.getenv("REMARKET_PRODUCTS_PATH") else "demo-20-v1.2"),
+        "catalog_version": catalog_version(products),
     }

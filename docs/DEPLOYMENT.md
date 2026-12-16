@@ -26,6 +26,10 @@ python -m http.server 8080 --directory docs
 ```bash
 export ZHIPU_API_KEY='替换为自己的密钥'
 export ZHIPU_MODEL='glm-4-flash'
+# Optional private catalog; must be a cleaned JSON array with one declared currency
+export REMARKET_PRODUCTS_PATH='data/private/cleaned-sample.json'
+# Optional manual version override; update it whenever the catalog contents change
+# export REMARKET_CATALOG_VERSION='catalog-2026-12-v1'
 python api/server.py
 ```
 
@@ -34,10 +38,14 @@ python api/server.py
 ```powershell
 $env:ZHIPU_API_KEY='替换为自己的密钥'
 $env:ZHIPU_MODEL='glm-4-flash'
+# Optional private catalog; must be a cleaned JSON array with one declared currency
+$env:REMARKET_PRODUCTS_PATH='data/private/cleaned-sample.json'
+# Optional manual version override; update it whenever the catalog contents change
+# $env:REMARKET_CATALOG_VERSION='catalog-2026-12-v1'
 python api/server.py
 ```
 
-默认监听 `127.0.0.1:8501`。打开 `http://127.0.0.1:8501`，本地服务检测到密钥后才会显示 GLM 操作入口。API 调用可能产生费用，具体取决于智谱账户、模型和服务政策。
+默认监听 `127.0.0.1:8501`。若设置 `REMARKET_PRODUCTS_PATH`，服务会读取该 JSON 商品数组，并默认根据规范化后的商品内容计算 `private-sha256-<16位摘要>` 作为商品池版本。也可设置 `REMARKET_CATALOG_VERSION` 使用人工版本号；人工覆盖时，商品内容一旦改变必须同步更新版本号，否则实验分析可能错误地把不同商品池视为同一版本。打开 `http://127.0.0.1:8501`，本地服务检测到密钥后才会显示 GLM 操作入口。API 调用可能产生费用，具体取决于智谱账户、模型和服务政策。
 
 不要把 API Key 写入 `.env` 并提交仓库、前端 JavaScript、浏览器 localStorage 或截图。若密钥曾公开，应立即撤销并轮换。
 

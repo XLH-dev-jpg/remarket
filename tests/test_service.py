@@ -1,7 +1,11 @@
+import json
+import os
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
-from api.service import candidate_pool, detect_query_currency, load_products, recommend
+from api.service import candidate_pool, catalog_version, detect_query_currency, load_products, recommend
 from api.validation import ValidationError
 
 
@@ -29,6 +33,24 @@ class CandidatePoolTests(unittest.TestCase):
         self.assertEqual(detect_query_currency("想买一台耳机"), None)
         products = load_products()
         self.assertEqual({item["currency"] for item in products}, {"CNY"})
+        self.assertEqual(catalog_version(products), "demo-20-v1.2")
+
+    def test_private_catalog_version_uses_stable_content_fingerprint(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "catalog.json"
+            row = {"id": "p1", "cat": "手机", "name": "Phone", "price": 1000, "currency": "CNY"}
+            path.write_text(json.dumps([row]), encoding="utf-8")
+            with patch.dict(os.environ, {"REMARKET_PRODUCTS_PATH": str(path), "REMARKET_CATALOG_VERSION": ""}):
+                first = catalog_version(load_products())
+                second = catalog_version(load_products())
+                self.assertEqual(first, second)
+                self.assertTrue(first.startswith("private-sha256-"))
+                row["price"] = 1100
+                path.write_text(json.dumps([row]), encoding="utf-8")
+                changed = catalog_version(load_products())
+                self.assertNotEqual(first, changed)
+                with patch.dict(os.environ, {"REMARKET_CATALOG_VERSION": "catalog-v3"}):
+                    self.assertEqual(catalog_version(load_products()), "catalog-v3")
 
     def test_english_category_alias_is_applied_in_candidate_filter(self):
         products = [
@@ -49,6 +71,36 @@ class CandidatePoolTests(unittest.TestCase):
             with self.assertRaisesRegex(ValidationError, "CNY 或 JPY"):
                 recommend("预算¥2000买手机")
             model.assert_not_called()
+
+    def test_glm_output_uses_only_source_validated_explanation_quotes(self):
+        product = next(item for item in load_products() if item["id"] == "m01")
+        requirement = {
+            "budget_max": 2500, "category": "手机", "key_factors": ["电池续航"],
+            "indifferent_factors": [], "risk_sensitivity": "高"
+        }
+        scores = {"items": [{
+            "id": "m01", "functionality_match": 90, "budget_fit": 100, "risk_match": 60,
+            "condition_quality": 90, "brand_attitude": 70,
+            "matched_evidence": [{"factor": "电池续航", "evidence": "电池健康度 92%"}],
+            "risks": [{"severity": "High", "evidence": "非原装后盖已更换"}]
+        }]}
+        explanations = {"items": [{
+            "id": "m01",
+            "reason": "这台手机没有任何问题，绝对值得购买。",
+            "supporting_evidence": ["电池健康度 92%", "原文不存在的 100% 电池"],
+            "caveat_evidence": ["屏幕右上角有轻微磕碰"]
+        }]}
+        with patch("api.service.candidate_pool", return_value=([product], "catalog")), patch(
+            "api.service.chat_json", side_effect=[requirement, scores, explanations]
+        ):
+            result = recommend("预算2500元，想买二手手机，关注电池健康度，担心维修风险")
+        item = result["products"][0]
+        self.assertIn("模型估计评分（非实测准确率）", item["reason"])
+        self.assertIn("电池健康度 92%", item["reason"])
+        self.assertIn("屏幕右上角有轻微磕碰", item["reason"])
+        self.assertNotIn("绝对值得购买", item["reason"])
+        self.assertEqual(item["risk_items"][0]["description"], "非原装后盖已更换")
+        self.assertEqual(result["catalog_version"], "demo-20-v1.2")
 
 
 if __name__ == "__main__":

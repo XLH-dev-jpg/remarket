@@ -29,6 +29,7 @@
 - [统计方法](docs/STATISTICS.md)
 - [数据治理](docs/DATA_GOVERNANCE.md)
 - [发布验收清单](docs/RELEASE_CHECKLIST.md)
+- [v2.1.0 可信输出增强说明](docs/RELEASE_NOTES_v2.1.0.md)
 - [更新日志](CHANGELOG.md)
 
 ---
@@ -179,6 +180,7 @@ remarket/
 │   ├── DEPLOYMENT.md          # 本地 / Docker / Pages 部署
 │   ├── RELEASE_CHECKLIST.md  # 发布验收清单
 │   ├── RELEASE_NOTES_v2.0.0.md # 2.0.0 交付说明
+│   ├── RELEASE_NOTES_v2.1.0.md # 2.1.0 可信输出增强
 │   └── source-audit.json      # PPT 汇报统计与公开数据审计
 ├── scripts/                   # 数据清洗、风险标注、向量库构建、网页构建
 ├── tests/                      # Python / JavaScript 自动化测试

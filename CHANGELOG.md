@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.1.0 — 2026-12-16
+
+- Require source-grounded evidence for model-claimed matched preferences and risk excerpts.
+- Replace free-form Top-5 model explanations with validated source excerpts and deterministic score summaries.
+- Label GLM dimension scores as estimates rather than measured accuracy.
+- Fingerprint private catalogs by normalized content hash to prevent false paired-experiment matches.
+- Add regression tests for grounded explanations and catalog-version stability.
+
+
 ## 2.0.0 — 2026-12-16
 
 - Consolidate the project into a documented, versioned delivery with a single VERSION source.
